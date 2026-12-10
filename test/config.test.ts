@@ -50,3 +50,11 @@ test('resolveConfig rejects invalid input with a clear message', () => {
     assert.throws(() => resolveConfig(input), (err: unknown) => err instanceof ConfigError && message.test(err.message));
   }
 });
+
+test('the example config is valid', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const raw = JSON.parse(await readFile(new URL('../examples/team-report.config.json', import.meta.url), 'utf8'));
+  const c = resolveConfig(raw);
+  assert.equal(c.analysis.timezone, 'Europe/Berlin');
+  assert.equal(c.summary?.provider, 'anthropic');
+});
