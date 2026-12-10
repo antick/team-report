@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ConfigError, resolveConfig } from '../src/config.ts';
+
+test('resolveConfig fills defaults', () => {
+  const c = resolveConfig({ repositories: ['acme/app'] });
+  assert.equal(c.analysis.timezone, 'UTC');
+  assert.equal(c.windowMonths, 12);
+  assert.equal(c.hideTitles, false);
+  assert.equal(c.summary, null);
+  assert.equal(c.analysis.weekStartsOn, 1);
+  assert.deepEqual(c.analysis.releaseBranches, []);
+  assert.ok(c.analysis.prTypes.some((t) => t.type === 'fix'));
+});
+
+test('resolveConfig normalises members, bots, prTypes and release branches', () => {
+  const c = resolveConfig({
+    org: 'acme',
+    members: [{ login: 'Ada', name: 'Ada L.' }, { login: 'grace' }],
+    bots: ['CI-User'],
+    prTypes: ['FIX', { type: 'Feature', prefixes: ['feat', 'UPDATE'] }],
+    releaseBranches: 'main',
+    weekStartsOn: 'sunday',
+  });
+  assert.deepEqual(c.analysis.members, { ada: 'Ada L.', grace: 'grace' });
+  assert.deepEqual(c.analysis.bots, ['ci-user']);
+  assert.deepEqual(c.analysis.prTypes, [{ type: 'FIX', prefixes: ['fix'] }, { type: 'Feature', prefixes: ['feature', 'feat', 'update'] }]);
+  assert.deepEqual(c.analysis.releaseBranches, ['main']);
+  assert.equal(c.analysis.weekStartsOn, 0);
+});
+
+test('resolveConfig fills provider defaults for summaries', () => {
+  const c = resolveConfig({ repositories: ['a/b'], summary: { provider: 'anthropic' } });
+  assert.equal(c.summary?.apiKeyEnv, 'ANTHROPIC_API_KEY');
+  assert.equal(c.summary?.weeks, 12);
+});
+
+test('resolveConfig rejects invalid input with a clear message', () => {
+  const bad: Array<[unknown, RegExp]> = [
+    [{}, /repositories/],
+    [{ repositories: ['not-a-repo'] }, /owner\/name/],
+    [{ repositories: ['a/b'], timezone: 'Mars/Base' }, /time zone/],
+    [{ repositories: ['a/b'], windowMonths: 0 }, /windowMonths/],
+    [{ repositories: ['a/b'], summary: { provider: 'other' } }, /provider/],
+    [{ repositories: ['a/b'], summary: { provider: 'openai' } }, /model/],
+    [{ repositories: ['a/b'], members: { ada: 3 } }, /members/],
+    [[], /object/],
+  ];
+  for (const [input, message] of bad) {
+    assert.throws(() => resolveConfig(input), (err: unknown) => err instanceof ConfigError && message.test(err.message));
+  }
+});
