@@ -200,6 +200,7 @@ These numbers describe **activity, not effort, quality or value**.
 - **Commits and lines depend on habits.** Squashing, generated files and lockfiles move them a lot.
 - **Lots of work is invisible here:** design, mentoring, incident response, support, planning and code review discussions.
 - **Data gaps.** Deleted accounts appear as `ghost`. Work outside the configured repositories is not counted. Issues are matched to closing PRs only when GitHub links them.
+- **Double counting.** If stacked PRs are merged into each other before the base PR merges, the base PR's commit count includes their commits again. "Files touched" is a sum across PRs, not a count of unique files. Only the first 25 closing issues of a PR are read.
 
 Use the dashboard to see what the team shipped and to start conversations, not to rank people or rate their performance.
 
