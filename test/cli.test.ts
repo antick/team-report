@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { main } from '../src/cli.ts';
+import { demoConfig, demoDataset } from '../src/demo.ts';
+import { analyze } from '../src/analyze/report.ts';
+
+async function capture(fn: (print: (t: string) => void) => Promise<unknown>): Promise<string> {
+  let out = '';
+  await fn((t) => { out += t; });
+  return out;
+}
+
+test('help and version', async () => {
+  assert.match(await capture((p) => main(['--help'], process.cwd(), p)), /Usage: team-report <command>/);
+  assert.match(await capture((p) => main(['--version'], process.cwd(), p)), /^\d+\.\d+\.\d+/);
+});
+
+test('unknown commands and bad flags fail clearly', async () => {
+  await assert.rejects(main(['nope']), /Unknown command "nope"/);
+  await assert.rejects(main(['serve', '--port', 'abc']), /--port/);
+});
+
+test('init writes a starter config once', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  assert.equal(await main(['init'], dir), 0);
+  const cfg = JSON.parse(await readFile(join(dir, 'team-report.config.json'), 'utf8'));
+  assert.deepEqual(cfg.repositories, ['your-org/your-repo']);
+  await assert.rejects(main(['init'], dir), /already exists/);
+});
+
+test('collect requires a token and commands require a config', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  await assert.rejects(main(['build'], dir), /No config found/);
+  await writeFile(join(dir, 'team-report.config.json'), JSON.stringify({ repositories: ['a/b'], github: { tokenEnv: 'TR_TEST_UNSET_TOKEN' } }));
+  const saved = process.env.GH_TOKEN;
+  delete process.env.GH_TOKEN;
+  try {
+    await assert.rejects(main(['collect'], dir), /Set TR_TEST_UNSET_TOKEN/);
+  } finally {
+    if (saved !== undefined) process.env.GH_TOKEN = saved;
+  }
+  await assert.rejects(main(['report'], dir), /Run "team-report collect" first/);
+});
+
+test('report prints the analyzer output for a custom range', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  const config = demoConfig();
+  const now = Date.parse('2026-06-15T12:00:00Z');
+  const dataset = demoDataset(now, config);
+  await writeFile(join(dir, 'team-report.config.json'), JSON.stringify({ repositories: config.repositories, timezone: config.analysis.timezone, members: config.analysis.members, releaseBranches: ['main'], bots: config.analysis.bots }));
+  await mkdir(join(dir, '.team-report'));
+  await writeFile(join(dir, '.team-report', 'dataset.json'), JSON.stringify(dataset));
+  const out = JSON.parse(await capture((p) => main(['report', '--from', '2026-05-01', '--to', '2026-05-31'], dir, p)));
+  const expected = analyze(dataset, { from: '2026-05-01', to: '2026-05-31' }, config.analysis);
+  assert.deepEqual(out.totals, expected.totals);
+  assert.ok(out.totals.mergedPrs > 0);
+  await assert.rejects(main(['report', '--from', '2026-05-31', '--to', '2026-05-01'], dir), /on or before/);
+});
+
+test('demo data is deterministic and exercises every rule', () => {
+  const now = Date.parse('2026-06-15T12:00:00Z');
+  const a = demoDataset(now);
+  assert.deepEqual(demoDataset(now), a);
+  const r = analyze(a, { from: '2026-01-01', to: '2026-06-14' }, demoConfig().analysis);
+  assert.ok(r.totals.promotions > 0 && r.totals.botPrs > 0 && r.totals.botIssuesClosed > 0);
+  assert.ok(r.people.some((p) => !p.isMember));
+});
