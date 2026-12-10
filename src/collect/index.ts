@@ -1,0 +1,223 @@
+import type { ResolvedConfig } from '../config.ts';
+import { localDate, startOfLocalDay, subtractMonths } from '../time.ts';
+import { DATASET_SCHEMA_VERSION } from '../types.ts';
+import type { Actor, Dataset, IssueRecord, PullRequestRecord, Review, ReviewState } from '../types.ts';
+import { GitHubError, type GraphQLClient } from './graphql.ts';
+import {
+  ISSUES, MERGED_PRS, OWNER_REPOS, PR_REVIEWS,
+  type IssuesResponse, type MergedPrsResponse, type OwnerReposResponse, type PrReviewsResponse,
+  type RawActor, type RawIssue, type RawPullRequest, type RawReview,
+} from './queries.ts';
+
+export { createClient, GitHubError } from './graphql.ts';
+export type { GraphQLClient } from './graphql.ts';
+
+export interface CollectOptions {
+  client: GraphQLClient;
+  now?: number;
+  log?: (message: string) => void;
+  /** Starting page size; halves automatically when GitHub times out on heavy pages. */
+  pageSize?: number;
+}
+
+const REVIEW_STATES = new Set<ReviewState>(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING']);
+
+export function toActor(raw: RawActor | null | undefined): Actor | null {
+  if (!raw?.login) return null;
+  return { login: raw.login, isBot: raw.__typename === 'Bot' };
+}
+
+function toReview(raw: RawReview): Review {
+  const state = REVIEW_STATES.has(raw.state as ReviewState) ? (raw.state as ReviewState) : 'COMMENTED';
+  return { author: toActor(raw.author), state, submittedAt: raw.submittedAt };
+}
+
+export function toPullRequest(repo: string, raw: RawPullRequest, extraReviews: RawReview[] = []): PullRequestRecord {
+  const reviews = [...(raw.reviews?.nodes ?? []), ...extraReviews].filter((r): r is RawReview => r !== null);
+  return {
+    repo,
+    number: raw.number,
+    title: raw.title,
+    url: raw.url,
+    author: toActor(raw.author),
+    baseRef: raw.baseRefName,
+    headRef: raw.headRefName,
+    createdAt: raw.createdAt,
+    mergedAt: raw.mergedAt ?? raw.updatedAt,
+    commits: raw.commits?.totalCount ?? 0,
+    additions: raw.additions ?? 0,
+    deletions: raw.deletions ?? 0,
+    changedFiles: raw.changedFiles ?? 0,
+    closingIssues: (raw.closingIssuesReferences?.nodes ?? [])
+      .filter((n) => n !== null)
+      .map((n) => ({ repo: n.repository.nameWithOwner, number: n.number, url: n.url, title: n.title })),
+    reviews: reviews.map(toReview),
+    reviewThreads: raw.reviewThreads?.totalCount ?? 0,
+  };
+}
+
+export function toIssue(repo: string, raw: RawIssue): IssueRecord {
+  const closed = raw.closedAt ? raw.timelineItems?.nodes?.at(-1) ?? null : null;
+  const closer = closed?.closer;
+  return {
+    repo,
+    number: raw.number,
+    title: raw.title,
+    url: raw.url,
+    author: toActor(raw.author),
+    createdAt: raw.createdAt,
+    closedAt: raw.closedAt,
+    closedBy: toActor(closed?.actor),
+    closingPr: closer?.__typename === 'PullRequest' && closer.number !== undefined && closer.url
+      ? { repo: closer.repository?.nameWithOwner ?? repo, number: closer.number, url: closer.url }
+      : null,
+    labels: (raw.labels?.nodes ?? []).filter((l) => l !== null).map((l) => l.name),
+  };
+}
+
+/** Start of the rolling window: local midnight `windowMonths` before today. */
+export function windowStart(now: number, timezone: string, windowMonths: number): number {
+  return startOfLocalDay(subtractMonths(localDate(now, timezone), windowMonths), timezone);
+}
+
+/**
+ * Run `fetchPage` with a page size that halves after repeated server errors
+ * (GitHub answers heavy GraphQL pages with 502s).
+ */
+async function withAdaptivePageSize<T>(size: { value: number }, log: (m: string) => void, fetchPage: (first: number) => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await fetchPage(size.value);
+    } catch (err) {
+      if (err instanceof GitHubError && err.retryable && err.status !== null && err.status >= 500 && size.value > 5) {
+        size.value = Math.max(5, Math.floor(size.value / 2));
+        log(`Reducing page size to ${size.value} after repeated server errors.`);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+export async function listOwnerRepos(client: GraphQLClient, config: Pick<ResolvedConfig, 'org' | 'exclude' | 'includeArchived' | 'includeForks'>): Promise<string[]> {
+  if (!config.org) return [];
+  const repos: string[] = [];
+  let after: string | null = null;
+  do {
+    const data: OwnerReposResponse = await client.query<OwnerReposResponse>(OWNER_REPOS, { login: config.org, first: 100, after });
+    if (!data.repositoryOwner) throw new GitHubError(`GitHub user or organization "${config.org}" was not found or is not visible to this token.`);
+    const page = data.repositoryOwner.repositories;
+    for (const r of page.nodes) {
+      if (!r) continue;
+      if (r.isArchived && !config.includeArchived) continue;
+      if (r.isFork && !config.includeForks) continue;
+      if (config.exclude.includes(r.nameWithOwner.toLowerCase())) continue;
+      repos.push(r.nameWithOwner);
+    }
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  } while (after);
+  return repos;
+}
+
+async function fetchRemainingReviews(client: GraphQLClient, owner: string, name: string, number: number, after: string | null): Promise<RawReview[]> {
+  const out: RawReview[] = [];
+  let cursor = after;
+  while (cursor) {
+    const data = await client.query<PrReviewsResponse>(PR_REVIEWS, { owner, name, number, after: cursor });
+    const reviews = data.repository?.pullRequest?.reviews;
+    if (!reviews) break;
+    out.push(...reviews.nodes.filter((r): r is RawReview => r !== null));
+    cursor = reviews.pageInfo.hasNextPage ? reviews.pageInfo.endCursor : null;
+  }
+  return out;
+}
+
+export async function collectMergedPrs(client: GraphQLClient, repo: string, since: number, until: number, opts: { pageSize: number; log: (m: string) => void }): Promise<PullRequestRecord[]> {
+  const [owner, name] = repo.split('/') as [string, string];
+  const size = { value: opts.pageSize };
+  const out: PullRequestRecord[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const data: MergedPrsResponse = await withAdaptivePageSize(size, opts.log, (first) =>
+      client.query<MergedPrsResponse>(MERGED_PRS, { owner, name, first, after }));
+    if (!data.repository) throw new GitHubError(`Repository "${repo}" was not found or is not visible to this token.`);
+    const page = data.repository.pullRequests;
+    let reachedOlder = false;
+    for (const raw of page.nodes) {
+      if (!raw) continue;
+      // Ordered by updatedAt, and a PR's updatedAt is never before its merge,
+      // so once updatedAt is before the window nothing later can be inside it.
+      if (Date.parse(raw.updatedAt) < since) { reachedOlder = true; break; }
+      if (!raw.mergedAt) continue;
+      const merged = Date.parse(raw.mergedAt);
+      if (merged < since || merged >= until) continue;
+      const extra = raw.reviews?.pageInfo.hasNextPage
+        ? await fetchRemainingReviews(client, owner, name, raw.number, raw.reviews.pageInfo.endCursor)
+        : [];
+      out.push(toPullRequest(repo, raw, extra));
+    }
+    if (reachedOlder || !page.pageInfo.hasNextPage) break;
+    after = page.pageInfo.endCursor;
+  }
+  return out;
+}
+
+export async function collectIssues(client: GraphQLClient, repo: string, since: number, until: number, opts: { pageSize: number; log: (m: string) => void }): Promise<IssueRecord[]> {
+  const [owner, name] = repo.split('/') as [string, string];
+  const size = { value: opts.pageSize };
+  const out: IssueRecord[] = [];
+  const sinceIso = new Date(since).toISOString();
+  let after: string | null = null;
+  const inWindow = (iso: string | null): boolean => iso !== null && Date.parse(iso) >= since && Date.parse(iso) < until;
+  for (;;) {
+    const data: IssuesResponse = await withAdaptivePageSize(size, opts.log, (first) =>
+      client.query<IssuesResponse>(ISSUES, { owner, name, first, after, since: sinceIso }));
+    if (!data.repository) throw new GitHubError(`Repository "${repo}" was not found or is not visible to this token.`);
+    const page = data.repository.issues;
+    for (const raw of page.nodes) {
+      if (raw && (inWindow(raw.createdAt) || inWindow(raw.closedAt))) out.push(toIssue(repo, raw));
+    }
+    if (!page.pageInfo.hasNextPage) break;
+    after = page.pageInfo.endCursor;
+  }
+  return out;
+}
+
+/** Fetch everything the dashboard needs for the rolling window. */
+export async function collect(config: ResolvedConfig, opts: CollectOptions): Promise<Dataset> {
+  const log = opts.log ?? (() => {});
+  const now = opts.now ?? Date.now();
+  const pageSize = opts.pageSize ?? 50;
+  const since = windowStart(now, config.analysis.timezone, config.windowMonths);
+  const until = now;
+
+  const fromOrg = await listOwnerRepos(opts.client, config);
+  const seen = new Set<string>();
+  const repositories = [...config.repositories, ...fromOrg].filter((r) => {
+    const k = r.toLowerCase();
+    if (seen.has(k) || config.exclude.includes(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (repositories.length === 0) throw new GitHubError('No repositories to collect. Check "repositories", "org" and "exclude".');
+
+  log(`Collecting ${repositories.length} repositor${repositories.length === 1 ? 'y' : 'ies'} since ${new Date(since).toISOString().slice(0, 10)}.`);
+  const pullRequests: PullRequestRecord[] = [];
+  const issues: IssueRecord[] = [];
+  for (const [i, repo] of repositories.entries()) {
+    const prs = await collectMergedPrs(opts.client, repo, since, until, { pageSize, log });
+    const iss = await collectIssues(opts.client, repo, since, until, { pageSize, log });
+    log(`[${i + 1}/${repositories.length}] ${repo}: ${prs.length} merged PRs, ${iss.length} issues`);
+    pullRequests.push(...prs);
+    issues.push(...iss);
+  }
+
+  return {
+    schemaVersion: DATASET_SCHEMA_VERSION,
+    generatedAt: new Date(now).toISOString(),
+    window: { since: new Date(since).toISOString(), until: new Date(until).toISOString() },
+    repositories,
+    pullRequests,
+    issues,
+  };
+}

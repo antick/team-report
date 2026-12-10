@@ -241,3 +241,13 @@ export function formatRange(range: DateRange, locale?: string): string {
   const sameYear = range.from.slice(0, 4) === range.to.slice(0, 4);
   return `${formatDate(range.from, locale, !sameYear)} – ${formatDate(range.to, locale)}`;
 }
+
+/** `date` moved back by whole calendar months, clamping to the month's last day. */
+export function subtractMonths(date: string, months: number): string {
+  const [y, m, d] = parseDate(date);
+  const total = y * 12 + (m - 1) - months;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  const last = Number(lastDayOfMonth(ny, nm).slice(8));
+  return `${pad(ny, 4)}-${pad(nm)}-${pad(Math.min(d, last))}`;
+}
