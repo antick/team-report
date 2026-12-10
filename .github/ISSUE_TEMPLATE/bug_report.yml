@@ -1,0 +1,41 @@
+name: Bug report
+description: Something counts wrong, crashes or looks broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please remove tokens, API keys and private titles from anything you paste. Report security problems through SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: The command you ran, the relevant part of your config, and the selected period if it's a dashboard issue.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or screenshot
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: team-report version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version and OS
+      placeholder: "Node 24.1, macOS 15"
+    validations:
+      required: true

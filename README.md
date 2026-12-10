@@ -1,2 +1,245 @@
 # team-report
-Team report based on Github activity
+
+Turn a GitHub team's pull requests and issues into a permanent, shareable dashboard: who shipped what, which tickets closed, and how the work moved, for any week, sprint, month or custom date range.
+
+[![CI](https://github.com/antick/team-report/actions/workflows/ci.yml/badge.svg)](https://github.com/antick/team-report/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+![The team-report dashboard showing headline totals, a written summary, merged PRs per person and merges by week](docs/screenshot.png)
+
+*The demo dashboard, built from made-up data with `npx team-report demo`.*
+
+- **One static page.** No server and no database. A scheduled GitHub Action refreshes `data.json` and publishes the page to GitHub Pages.
+- **Any period.** Pick this week, last week, this month, last month or this quarter, or choose your own dates. Every chart, card and table recalculates in the browser, and the URL keeps the selected range, so you can share the exact view.
+- **Fair counting.** Bots, release promotions and self-reviews are excluded and shown separately. Tickets are counted once per person and once for the team.
+- **Written summaries (optional).** At refresh time, an LLM you configure with your own API key writes a short note for each week and month. The dashboard works fully without it.
+- **Readable by everyone.** Light and dark mode, phone layouts, keyboard-reachable charts with tooltips, legends, textures and table views.
+- **Private by choice.** One setting removes titles from the published data, so only counts are shown.
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Try the demo](#try-the-demo)
+- [Commands](#commands)
+- [Configuration](#configuration)
+- [Deploy to GitHub Pages](#deploy-to-github-pages)
+- [Written summaries](#written-summaries)
+- [How each metric is calculated](#how-each-metric-is-calculated)
+- [Limits of the numbers](#limits-of-the-numbers)
+- [Privacy and security](#privacy-and-security)
+- [How it works](#how-it-works)
+- [Contributing](#contributing)
+
+## Quick start
+
+Requires Node.js 22.18 or newer.
+
+```sh
+# 1. Write a starter config, then edit the repositories and team members
+npx team-report init
+
+# 2. Fetch the data (a read-only token is enough; see "Token" below)
+export GITHUB_TOKEN=github_pat_...
+npx team-report collect
+
+# 3. Build the static site and preview it
+npx team-report build
+npx team-report serve      # http://localhost:4173
+```
+
+`collect` writes `.team-report/dataset.json`. `build` writes the dashboard to `site/`. Add both folders to your `.gitignore`.
+
+### Token
+
+Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **read-only** access to these repository permissions for the repositories you report on:
+
+- Contents
+- Issues
+- Pull requests
+- Metadata
+
+A classic token with the `repo` scope (or `public_repo` for public repositories) also works. team-report reads the token from an environment variable (default `GITHUB_TOKEN`, then `GH_TOKEN`). It never writes the token to disk. Never commit tokens.
+
+## Try the demo
+
+```sh
+npx team-report demo
+```
+
+This builds a dashboard from made-up data in `demo-site/` and serves it on <http://localhost:4173>. You don't need a token. The data is anchored to today's date, so every preset period has activity in it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `team-report init` | Writes a starter `team-report.config.json`. |
+| `team-report collect` | Fetches merged PRs and issues for the rolling window into `.team-report/dataset.json`. If a summary provider is configured and its API key is set, it also updates the written summaries. Pass `--no-summary` to skip them. |
+| `team-report summarize` | Regenerates written summaries from the collected data. |
+| `team-report build` | Writes the static dashboard (`index.html`, `app.js`, `styles.css`, `data.json`) to `outDir`, or to the folder given with `--out`. |
+| `team-report serve` | Serves the built site locally. Options: `--port`, `--out`. |
+| `team-report report` | Prints one period's numbers as JSON. Pass `--range last-month`, or `--from 2026-03-01 --to 2026-03-31`. |
+| `team-report demo` | Builds and serves the demo dashboard. Pass `--no-serve` to only build it. |
+
+Every command accepts `--config <path>`. Commands exit with code 1 and a one-line message when something is wrong, for example a missing token, an invalid config or a repository the token can't see.
+
+## Configuration
+
+team-report looks for `team-report.config.json`, `.mjs`, `.js` or `.ts` in the current folder. A `.ts` config can use `defineConfig` for type checking (see [`examples/team-report.config.ts`](examples/team-report.config.ts)).
+
+```json
+{
+  "title": "Platform team",
+  "repositories": ["your-org/web", "your-org/api"],
+  "members": {
+    "octocat": "Mona Lisa Octocat",
+    "hubot": "Hubot Smith"
+  },
+  "timezone": "Europe/Berlin",
+  "releaseBranches": ["main"],
+  "windowMonths": 12,
+  "hideTitles": false,
+  "summary": { "provider": "anthropic" }
+}
+```
+
+A complete example is in [`examples/team-report.config.json`](examples/team-report.config.json).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `title` | `"Team report"` | Page heading and browser title. |
+| `repositories` | `[]` | Repositories as `"owner/name"`. You need this list, `org`, or both. |
+| `org` | – | A GitHub organization or user. All of its repositories are included. |
+| `exclude` | `[]` | Repositories to skip, as `"owner/name"`. |
+| `includeArchived` | `false` | Include archived repositories when using `org`. |
+| `includeForks` | `false` | Include forks when using `org`. |
+| `members` | `{}` | Display names keyed by GitHub login, or a list of `{ "login", "name" }`. Members always get a row, even with no activity. Unknown authors still appear, under their login. |
+| `bots` | `[]` | Extra logins to treat as bots, such as a shared CI account. Accounts GitHub marks as bots, and logins ending in `[bot]`, are detected automatically. |
+| `timezone` | `"UTC"` | IANA time zone, such as `"America/New_York"`. Used for every period boundary, day count and label. |
+| `weekStartsOn` | `"monday"` | `"monday"`, `"sunday"`, `"saturday"` or `0`–`6`. Used by "This week", "Last week" and the weekly summaries. |
+| `releaseBranches` | `[]` | Base branches that mark a PR as a promotion, such as `"main"`. Use `"owner/name:branch"` to limit an entry to one repository. Leave this empty if every PR is new work. |
+| `prTypes` | feat, fix, update, refactor, perf, chore, docs, test, ci, style, revert | PR types, read from title prefixes. Each entry is a string, such as `"fix"`, or `{ "type": "fix", "prefixes": ["bugfix", "hotfix"] }`. Matching ignores case. |
+| `windowMonths` | `12` | How many months back `collect` fetches. |
+| `hideTitles` | `false` | Publish counts only. See [Privacy and security](#privacy-and-security). |
+| `dataDir` | `".team-report"` | Where collected data and summaries are stored. |
+| `outDir` | `"site"` | Where `build` writes the dashboard. |
+| `github.tokenEnv` | `"GITHUB_TOKEN"` | Environment variable that holds the GitHub token. |
+| `github.apiUrl` | `"https://api.github.com/graphql"` | GraphQL endpoint. Change it for GitHub Enterprise Server, for example `https://github.example.com/api/graphql`. |
+| `summary` | – | Optional. See [Written summaries](#written-summaries). |
+
+## Deploy to GitHub Pages
+
+The dashboard is a static folder, so any static host works. GitHub Pages with a scheduled workflow is the simplest way to keep it current:
+
+1. Create a repository for the report, or use an existing one, and add your `team-report.config.json`.
+2. Copy [`examples/github-pages.yml`](examples/github-pages.yml) to `.github/workflows/team-report.yml`.
+3. Under **Settings → Pages**, set **Source** to **GitHub Actions**.
+4. Under **Settings → Secrets and variables → Actions**, add `TEAM_REPORT_TOKEN`, a read-only token as described in [Token](#token). The built-in `GITHUB_TOKEN` only works when the report covers the same repository.
+5. Optional: add `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` for written summaries.
+6. Run the workflow from the **Actions** tab, or wait for the daily schedule.
+
+The workflow collects the data, builds the site and deploys it. It caches `.team-report/` between runs, so written summaries for unchanged periods are reused rather than generated again. All actions are pinned to commit SHAs.
+
+> **Who can see it?** GitHub Pages sites are public, unless your organization uses GitHub Enterprise Cloud, which can limit Pages to organization members. If titles shouldn't be public, set `"hideTitles": true`, or host the `site/` folder somewhere access-controlled.
+
+## Written summaries
+
+When `summary` is set and its API key is available, `collect` (or `summarize`) asks an LLM for a short narrative of what shipped in each recent week and month. It sends the period's merged PRs and closed issues, grouped by type, with each author's display name. The result is stored in `.team-report/summaries.json` and published in `data.json`.
+
+```json
+"summary": {
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "weeks": 12,
+  "months": 12,
+  "instructions": "Mention customer-facing changes first."
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `provider` | – | `"anthropic"` (Claude Messages API) or `"openai"` (any OpenAI-compatible Chat Completions API). |
+| `model` | `claude-opus-5-5` for Anthropic | Model name. Required for `"openai"`. |
+| `apiKeyEnv` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | Environment variable that holds the key. |
+| `baseUrl` | provider default | For proxies, Azure, OpenRouter or a local server, such as `http://localhost:11434/v1`. |
+| `weeks` / `months` | `12` / `12` | How many recent calendar weeks and months to summarise. Set either to `0` to turn it off. |
+| `instructions` | – | Extra guidance added to the prompt. |
+
+- **Cached by input.** Each summary is stored with a hash of its input. A period is sent again only when its PRs or issues change, so finished weeks cost nothing on later runs.
+- **Failures don't break the build.** If a call fails, the previous summary is kept and the run continues. A rejected API key stops summarising, but the data and dashboard are still written.
+- **Clearly labelled.** On the dashboard, a summary appears above the charts when the selected range is a calendar week or month, labelled as AI-written. Other ranges, including custom ones, show the grouped list of closed work only.
+- **Never with hidden titles.** With `hideTitles` on, summaries are not generated or published.
+
+## How each metric is calculated
+
+Every count uses the selected period, in the configured time zone. A period runs from 00:00 on its first day to the end of its last day.
+
+| Metric | Definition |
+| --- | --- |
+| **Merged PRs** | PRs merged in the period, credited to their author. PRs opened by bots are excluded and reported as a bot total. PRs into a `releaseBranches` branch are **promotions**: they're counted and listed separately, never credited to a person, and their commits and lines are left out of the totals. |
+| **Tickets** | The unique issues a person's merged PRs close (GitHub closing references, such as "Fixes #12") or mention in the title as `#123` or `owner/repo#123`. Each ticket counts once per person and once in the team total, however many PRs touch it. Title mentions that point to a pull request, such as the parent of a stacked PR, are not tickets. Promotions and bot PRs add no tickets. |
+| **Commits** | The sum of each merged PR's commit count, not commits on the default branch. The count is the same whether the PR was squash-merged or not. |
+| **Lines added / removed, files touched** | Sums of each merged PR's additions, deletions and changed files. A file changed in two PRs counts twice. |
+| **Median time to merge** | The median time from opening to merging across the person's merged PRs, shown in hours, or in days above 48 hours. |
+| **Days with a merge** | Calendar days on which the person merged at least one PR. |
+| **Reviews given** | Merged PRs in the period, written by someone else, that the person reviewed (approved, requested changes or commented). Each PR counts once, however many review rounds it had. Self-reviews, pending reviews and bot reviewers are excluded. Reviews of promotion and bot PRs do count, because reviewing them is real work. |
+| **Review threads received** | Review comment threads on the person's merged PRs. |
+| **Issues created** | Issues opened in the period, by author. Bot-opened issues go to a bot total. |
+| **Issues closed** | Issues closed in the period, credited to whoever closed them. When a merged PR closes an issue, GitHub records the person who merged it. Issues closed by bots, such as a stale bot, go to a bot total. Closes with an unknown actor count toward the team total only. |
+| **Contributors** | People with at least one merged PR in the period. |
+| **Merges by week** | 7-day buckets from the first day of the period. The last bucket may be shorter. |
+| **PR type** | Read from the title prefix: `fix: …`, `feat(api)!: …`, `[CHORE] …` and `UPDATE - …` all work. Titles without a known prefix are "untagged". A closed issue takes the type of the PR that closed it, else of its first label that matches a type. |
+
+`team-report report --range last-month` prints these numbers as JSON, so you can check them or feed them into another tool.
+
+## Limits of the numbers
+
+These numbers describe **activity, not effort, quality or value**.
+
+- **PR counts aren't effort.** One PR can be a one-line fix, another a month of design work. People who split work into small PRs look busier.
+- **Tickets usually compare people more fairly** than PR, commit or line counts, because one ticket is roughly one unit of agreed work, however it was split up.
+- **Commits and lines depend on habits.** Squashing, generated files and lockfiles move them a lot.
+- **Lots of work is invisible here:** design, mentoring, incident response, support, planning and code review discussions.
+- **Data gaps.** Deleted accounts appear as `ghost`. Work outside the configured repositories is not counted. Issues are matched to closing PRs only when GitHub links them.
+
+Use the dashboard to see what the team shipped and to start conversations, not to rank people or rate their performance.
+
+## Privacy and security
+
+- **Read-only.** team-report only sends GraphQL queries. It never writes to GitHub.
+- **Tokens stay in the environment.** Tokens and API keys are read from environment variables or the Actions secret store. They're never written to `dataset.json`, `data.json` or logs.
+- **`hideTitles: true`** removes PR and issue titles, branch names and summaries from the published `data.json`, not just from the page. PR titles are reduced to their type prefix and `#123` references, so every count stays the same. The local `.team-report/dataset.json` still holds the full data, so don't publish that folder.
+- **Page rendering.** All data is inserted as text, never as HTML, so a malicious PR title can't inject scripts.
+- **Summaries send titles to your LLM provider.** Only enable them if that's acceptable for your repositories.
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## How it works
+
+Three stages, each producing typed JSON that you can inspect and test on its own:
+
+```text
+collect ─▶ .team-report/dataset.json ─▶ analyze(dataset, range) ─▶ PeriodReport
+   │                                         ▲
+   └─▶ summarize ─▶ summaries.json           │ (runs in Node and in the browser)
+                          │                  │
+build ─▶ site/data.json ◀─┘──── dashboard ───┘
+```
+
+- **collect** (`src/collect/`) pages through each repository's merged PRs and issues, newest update first, and stops at the start of the window. Because it doesn't use the search API, it isn't capped at 1,000 results. It waits out primary and secondary rate limits, retries server errors with backoff, and halves the page size when GitHub times out on large pages.
+- **analyze** (`src/analyze/`) is a pure function that holds every counting rule. The CLI's `report` command and the dashboard both run the same code.
+- **build** (`src/build/`) writes `data.json`, applying `hideTitles`, next to the prebuilt dashboard assets.
+- **site** (`src/site/`) is a small TypeScript app bundled with esbuild. Its charts are hand-written SVG, with no chart library.
+
+The CLI has no runtime dependencies. The programmatic API is exported from the package root:
+
+```ts
+import { analyze, loadConfig } from 'team-report';
+```
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE)
