@@ -1,0 +1,10 @@
+node_modules/
+dist/
+site/
+demo-site/
+.team-report/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

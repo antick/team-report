@@ -1,0 +1,61 @@
+{
+  "name": "team-report",
+  "version": "0.1.0",
+  "description": "Turn a GitHub team's pull requests and issues into a static, shareable activity dashboard with per-person stats and optional written summaries.",
+  "keywords": [
+    "github",
+    "dashboard",
+    "engineering-metrics",
+    "team",
+    "pull-requests",
+    "report",
+    "github-pages",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Antick",
+  "homepage": "https://github.com/antick/team-report#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antick/team-report.git"
+  },
+  "bugs": {
+    "url": "https://github.com/antick/team-report/issues"
+  },
+  "type": "module",
+  "bin": {
+    "team-report": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "demo": "npm run build && node dist/cli.js demo",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}
