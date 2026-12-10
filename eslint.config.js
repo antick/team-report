@@ -13,7 +13,7 @@ export default tseslint.config(
         history: 'readonly', matchMedia: 'readonly', localStorage: 'readonly',
         AbortSignal: 'readonly', Response: 'readonly', HTMLElement: 'readonly',
         HTMLInputElement: 'readonly', HTMLSelectElement: 'readonly', SVGElement: 'readonly',
-        Intl: 'readonly', URLSearchParams: 'readonly',
+        Intl: 'readonly', URLSearchParams: 'readonly', ResizeObserver: 'readonly', requestAnimationFrame: 'readonly',
       },
     },
     rules: {
