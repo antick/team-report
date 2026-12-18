@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Static dashboard with period presets, custom ranges kept in the URL, accessible SVG charts, per-person cards, a sortable table, grouped closed work, and light and dark themes.
 - Optional written summaries per week and month through Anthropic or any OpenAI-compatible API, cached by input.
 - `hideTitles` option that publishes counts only.
+- Requires Node.js 26 (LTS). Development uses Biome for linting and formatting.
 - `build`, `serve`, `report`, `init` and `demo` commands, an example config and a GitHub Pages workflow.
 
 [Unreleased]: https://github.com/antick/team-report/compare/v0.1.0...HEAD

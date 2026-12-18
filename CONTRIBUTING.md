@@ -4,13 +4,14 @@ Thanks for helping. This guide covers setup, the checks your change needs to pas
 
 ## Setup
 
-You need Node.js 22.18 or newer (the repository's `.nvmrc` pins 24).
+You need Node.js 26 (the current LTS), as pinned in `.nvmrc`.
 
 ```sh
 git clone https://github.com/antick/team-report.git
 cd team-report
 npm ci
-npm run check     # lint, typecheck and tests
+npm run check     # Biome lint and format check, typecheck and tests
+npm run format    # apply Biome formatting and safe fixes
 npm run demo      # build, then serve the demo dashboard on http://localhost:4173
 ```
 
@@ -50,7 +51,7 @@ npm run build
 node dist/cli.js demo --no-serve
 ```
 
-CI runs the same checks on Node 22 and 24.
+CI runs the same checks on Node 26.
 
 - Keep pull requests focused, and describe what changed and why.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages, for example `fix: count reviews once per PR`.

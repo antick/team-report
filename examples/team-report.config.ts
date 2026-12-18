@@ -1,4 +1,4 @@
-// Typed config. Needs Node 22.18 or newer (built-in TypeScript type stripping).
+// Typed config. Node 26 loads it directly through built-in TypeScript type stripping.
 import { defineConfig } from 'team-report';
 
 export default defineConfig({

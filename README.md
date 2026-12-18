@@ -7,7 +7,7 @@ Turn a GitHub team's pull requests and issues into a permanent, shareable dashbo
 
 ![The team-report dashboard showing headline totals, a written summary, merged PRs per person and merges by week](docs/screenshot.png)
 
-*The demo dashboard, built from made-up data with `npx team-report demo`.*
+_The demo dashboard, built from made-up data with `npx team-report demo`._
 
 - **One static page.** No server and no database. A scheduled GitHub Action refreshes `data.json` and publishes the page to GitHub Pages.
 - **Any period.** Pick this week, last week, this month, last month or this quarter, or choose your own dates. Every chart, card and table recalculates in the browser, and the URL keeps the selected range, so you can share the exact view.
@@ -32,7 +32,7 @@ Turn a GitHub team's pull requests and issues into a permanent, shareable dashbo
 
 ## Quick start
 
-Requires Node.js 22.18 or newer.
+Requires Node.js 26 (the current LTS) or newer.
 
 ```sh
 # 1. Write a starter config, then edit the repositories and team members
@@ -70,15 +70,15 @@ This builds a dashboard from made-up data in `demo-site/` and serves it on <http
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `team-report init` | Writes a starter `team-report.config.json`. |
-| `team-report collect` | Fetches merged PRs and issues for the rolling window into `.team-report/dataset.json`. If a summary provider is configured and its API key is set, it also updates the written summaries. Pass `--no-summary` to skip them. |
-| `team-report summarize` | Regenerates written summaries from the collected data. |
-| `team-report build` | Writes the static dashboard (`index.html`, `app.js`, `styles.css`, `data.json`) to `outDir`, or to the folder given with `--out`. |
-| `team-report serve` | Serves the built site locally. Options: `--port`, `--out`. |
-| `team-report report` | Prints one period's numbers as JSON. Pass `--range last-month`, or `--from 2026-03-01 --to 2026-03-31`. |
-| `team-report demo` | Builds and serves the demo dashboard. Pass `--no-serve` to only build it. |
+| Command                 | What it does                                                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `team-report init`      | Writes a starter `team-report.config.json`.                                                                                                                                                                                 |
+| `team-report collect`   | Fetches merged PRs and issues for the rolling window into `.team-report/dataset.json`. If a summary provider is configured and its API key is set, it also updates the written summaries. Pass `--no-summary` to skip them. |
+| `team-report summarize` | Regenerates written summaries from the collected data.                                                                                                                                                                      |
+| `team-report build`     | Writes the static dashboard (`index.html`, `app.js`, `styles.css`, `data.json`) to `outDir`, or to the folder given with `--out`.                                                                                           |
+| `team-report serve`     | Serves the built site locally. Options: `--port`, `--out`.                                                                                                                                                                  |
+| `team-report report`    | Prints one period's numbers as JSON. Pass `--range last-month`, or `--from 2026-03-01 --to 2026-03-31`.                                                                                                                     |
+| `team-report demo`      | Builds and serves the demo dashboard. Pass `--no-serve` to only build it.                                                                                                                                                   |
 
 Every command accepts `--config <path>`. Commands exit with code 1 and a one-line message when something is wrong, for example a missing token, an invalid config or a repository the token can't see.
 
@@ -104,27 +104,27 @@ team-report looks for `team-report.config.json`, `.mjs`, `.js` or `.ts` in the c
 
 A complete example is in [`examples/team-report.config.json`](examples/team-report.config.json).
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `title` | `"Team report"` | Page heading and browser title. |
-| `repositories` | `[]` | Repositories as `"owner/name"`. You need this list, `org`, or both. |
-| `org` | – | A GitHub organization or user. All of its repositories are included. |
-| `exclude` | `[]` | Repositories to skip, as `"owner/name"`. |
-| `includeArchived` | `false` | Include archived repositories when using `org`. |
-| `includeForks` | `false` | Include forks when using `org`. |
-| `members` | `{}` | Display names keyed by GitHub login, or a list of `{ "login", "name" }`. Members always get a row, even with no activity. Unknown authors still appear, under their login. |
-| `bots` | `[]` | Extra logins to treat as bots, such as a shared CI account. Accounts GitHub marks as bots, and logins ending in `[bot]`, are detected automatically. |
-| `timezone` | `"UTC"` | IANA time zone, such as `"America/New_York"`. Used for every period boundary, day count and label. |
-| `weekStartsOn` | `"monday"` | `"monday"`, `"sunday"`, `"saturday"` or `0`–`6`. Used by "This week", "Last week" and the weekly summaries. |
-| `releaseBranches` | `[]` | Base branches that mark a PR as a promotion, such as `"main"`. Use `"owner/name:branch"` to limit an entry to one repository. Leave this empty if every PR is new work. |
-| `prTypes` | feat, fix, update, refactor, perf, chore, docs, test, ci, style, revert | PR types, read from title prefixes. Each entry is a string, such as `"fix"`, or `{ "type": "fix", "prefixes": ["bugfix", "hotfix"] }`. Matching ignores case. |
-| `windowMonths` | `12` | How many months back `collect` fetches. |
-| `hideTitles` | `false` | Publish counts only. See [Privacy and security](#privacy-and-security). |
-| `dataDir` | `".team-report"` | Where collected data and summaries are stored. |
-| `outDir` | `"site"` | Where `build` writes the dashboard. |
-| `github.tokenEnv` | `"GITHUB_TOKEN"` | Environment variable that holds the GitHub token. |
-| `github.apiUrl` | `"https://api.github.com/graphql"` | GraphQL endpoint. Change it for GitHub Enterprise Server, for example `https://github.example.com/api/graphql`. |
-| `summary` | – | Optional. See [Written summaries](#written-summaries). |
+| Key               | Default                                                                 | Description                                                                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`           | `"Team report"`                                                         | Page heading and browser title.                                                                                                                                            |
+| `repositories`    | `[]`                                                                    | Repositories as `"owner/name"`. You need this list, `org`, or both.                                                                                                        |
+| `org`             | –                                                                       | A GitHub organization or user. All of its repositories are included.                                                                                                       |
+| `exclude`         | `[]`                                                                    | Repositories to skip, as `"owner/name"`.                                                                                                                                   |
+| `includeArchived` | `false`                                                                 | Include archived repositories when using `org`.                                                                                                                            |
+| `includeForks`    | `false`                                                                 | Include forks when using `org`.                                                                                                                                            |
+| `members`         | `{}`                                                                    | Display names keyed by GitHub login, or a list of `{ "login", "name" }`. Members always get a row, even with no activity. Unknown authors still appear, under their login. |
+| `bots`            | `[]`                                                                    | Extra logins to treat as bots, such as a shared CI account. Accounts GitHub marks as bots, and logins ending in `[bot]`, are detected automatically.                       |
+| `timezone`        | `"UTC"`                                                                 | IANA time zone, such as `"America/New_York"`. Used for every period boundary, day count and label.                                                                         |
+| `weekStartsOn`    | `"monday"`                                                              | `"monday"`, `"sunday"`, `"saturday"` or `0`–`6`. Used by "This week", "Last week" and the weekly summaries.                                                                |
+| `releaseBranches` | `[]`                                                                    | Base branches that mark a PR as a promotion, such as `"main"`. Use `"owner/name:branch"` to limit an entry to one repository. Leave this empty if every PR is new work.    |
+| `prTypes`         | feat, fix, update, refactor, perf, chore, docs, test, ci, style, revert | PR types, read from title prefixes. Each entry is a string, such as `"fix"`, or `{ "type": "fix", "prefixes": ["bugfix", "hotfix"] }`. Matching ignores case.              |
+| `windowMonths`    | `12`                                                                    | How many months back `collect` fetches.                                                                                                                                    |
+| `hideTitles`      | `false`                                                                 | Publish counts only. See [Privacy and security](#privacy-and-security).                                                                                                    |
+| `dataDir`         | `".team-report"`                                                        | Where collected data and summaries are stored.                                                                                                                             |
+| `outDir`          | `"site"`                                                                | Where `build` writes the dashboard.                                                                                                                                        |
+| `github.tokenEnv` | `"GITHUB_TOKEN"`                                                        | Environment variable that holds the GitHub token.                                                                                                                          |
+| `github.apiUrl`   | `"https://api.github.com/graphql"`                                      | GraphQL endpoint. Change it for GitHub Enterprise Server, for example `https://github.example.com/api/graphql`.                                                            |
+| `summary`         | –                                                                       | Optional. See [Written summaries](#written-summaries).                                                                                                                     |
 
 ## Deploy to GitHub Pages
 
@@ -155,14 +155,14 @@ When `summary` is set and its API key is available, `collect` (or `summarize`) a
 }
 ```
 
-| Key | Default | Description |
-| --- | --- | --- |
-| `provider` | – | `"anthropic"` (Claude Messages API) or `"openai"` (any OpenAI-compatible Chat Completions API). |
-| `model` | `claude-opus-5-5` for Anthropic | Model name. Required for `"openai"`. |
-| `apiKeyEnv` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | Environment variable that holds the key. |
-| `baseUrl` | provider default | For proxies, Azure, OpenRouter or a local server, such as `http://localhost:11434/v1`. |
-| `weeks` / `months` | `12` / `12` | How many recent calendar weeks and months to summarise. Set either to `0` to turn it off. |
-| `instructions` | – | Extra guidance added to the prompt. |
+| Key                | Default                                 | Description                                                                                     |
+| ------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `provider`         | –                                       | `"anthropic"` (Claude Messages API) or `"openai"` (any OpenAI-compatible Chat Completions API). |
+| `model`            | `claude-opus-5-5` for Anthropic         | Model name. Required for `"openai"`.                                                            |
+| `apiKeyEnv`        | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | Environment variable that holds the key.                                                        |
+| `baseUrl`          | provider default                        | For proxies, Azure, OpenRouter or a local server, such as `http://localhost:11434/v1`.          |
+| `weeks` / `months` | `12` / `12`                             | How many recent calendar weeks and months to summarise. Set either to `0` to turn it off.       |
+| `instructions`     | –                                       | Extra guidance added to the prompt.                                                             |
 
 - **Cached by input.** Each summary is stored with a hash of its input. A period is sent again only when its PRs or issues change, so finished weeks cost nothing on later runs.
 - **Failures don't break the build.** If a call fails, the previous summary is kept and the run continues. A rejected API key stops summarising, but the data and dashboard are still written.
@@ -173,21 +173,21 @@ When `summary` is set and its API key is available, `collect` (or `summarize`) a
 
 Every count uses the selected period, in the configured time zone. A period runs from 00:00 on its first day to the end of its last day.
 
-| Metric | Definition |
-| --- | --- |
-| **Merged PRs** | PRs merged in the period, credited to their author. PRs opened by bots are excluded and reported as a bot total. PRs into a `releaseBranches` branch are **promotions**: they're counted and listed separately, never credited to a person, and their commits and lines are left out of the totals. |
-| **Tickets** | The unique issues a person's merged PRs close (GitHub closing references, such as "Fixes #12") or mention in the title as `#123` or `owner/repo#123`. Each ticket counts once per person and once in the team total, however many PRs touch it. Title mentions that point to a pull request, such as the parent of a stacked PR, are not tickets. Promotions and bot PRs add no tickets. |
-| **Commits** | The sum of each merged PR's commit count, not commits on the default branch. The count is the same whether the PR was squash-merged or not. |
-| **Lines added / removed, files touched** | Sums of each merged PR's additions, deletions and changed files. A file changed in two PRs counts twice. |
-| **Median time to merge** | The median time from opening to merging across the person's merged PRs, shown in hours, or in days above 48 hours. |
-| **Days with a merge** | Calendar days on which the person merged at least one PR. |
-| **Reviews given** | Merged PRs in the period, written by someone else, that the person reviewed (approved, requested changes or commented). Each PR counts once, however many review rounds it had. Self-reviews, pending reviews and bot reviewers are excluded. Reviews of promotion and bot PRs do count, because reviewing them is real work. |
-| **Review threads received** | Review comment threads on the person's merged PRs. |
-| **Issues created** | Issues opened in the period, by author. Bot-opened issues go to a bot total. |
-| **Issues closed** | Issues closed in the period, credited to whoever closed them. When a merged PR closes an issue, GitHub records the person who merged it. Issues closed by bots, such as a stale bot, go to a bot total. Closes with an unknown actor count toward the team total only. |
-| **Contributors** | People with at least one merged PR in the period. |
-| **Merges by week** | 7-day buckets from the first day of the period. The last bucket may be shorter. |
-| **PR type** | Read from the title prefix: `fix: …`, `feat(api)!: …`, `[CHORE] …` and `UPDATE - …` all work. Titles without a known prefix are "untagged". A closed issue takes the type of the PR that closed it, else of its first label that matches a type. |
+| Metric                                   | Definition                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Merged PRs**                           | PRs merged in the period, credited to their author. PRs opened by bots are excluded and reported as a bot total. PRs into a `releaseBranches` branch are **promotions**: they're counted and listed separately, never credited to a person, and their commits and lines are left out of the totals.                                                                                      |
+| **Tickets**                              | The unique issues a person's merged PRs close (GitHub closing references, such as "Fixes #12") or mention in the title as `#123` or `owner/repo#123`. Each ticket counts once per person and once in the team total, however many PRs touch it. Title mentions that point to a pull request, such as the parent of a stacked PR, are not tickets. Promotions and bot PRs add no tickets. |
+| **Commits**                              | The sum of each merged PR's commit count, not commits on the default branch. The count is the same whether the PR was squash-merged or not.                                                                                                                                                                                                                                              |
+| **Lines added / removed, files touched** | Sums of each merged PR's additions, deletions and changed files. A file changed in two PRs counts twice.                                                                                                                                                                                                                                                                                 |
+| **Median time to merge**                 | The median time from opening to merging across the person's merged PRs, shown in hours, or in days above 48 hours.                                                                                                                                                                                                                                                                       |
+| **Days with a merge**                    | Calendar days on which the person merged at least one PR.                                                                                                                                                                                                                                                                                                                                |
+| **Reviews given**                        | Merged PRs in the period, written by someone else, that the person reviewed (approved, requested changes or commented). Each PR counts once, however many review rounds it had. Self-reviews, pending reviews and bot reviewers are excluded. Reviews of promotion and bot PRs do count, because reviewing them is real work.                                                            |
+| **Review threads received**              | Review comment threads on the person's merged PRs.                                                                                                                                                                                                                                                                                                                                       |
+| **Issues created**                       | Issues opened in the period, by author. Bot-opened issues go to a bot total.                                                                                                                                                                                                                                                                                                             |
+| **Issues closed**                        | Issues closed in the period, credited to whoever closed them. When a merged PR closes an issue, GitHub records the person who merged it. Issues closed by bots, such as a stale bot, go to a bot total. Closes with an unknown actor count toward the team total only.                                                                                                                   |
+| **Contributors**                         | People with at least one merged PR in the period.                                                                                                                                                                                                                                                                                                                                        |
+| **Merges by week**                       | 7-day buckets from the first day of the period. The last bucket may be shorter.                                                                                                                                                                                                                                                                                                          |
+| **PR type**                              | Read from the title prefix: `fix: …`, `feat(api)!: …`, `[CHORE] …` and `UPDATE - …` all work. Titles without a known prefix are "untagged". A closed issue takes the type of the PR that closed it, else of its first label that matches a type.                                                                                                                                         |
 
 `team-report report --range last-month` prints these numbers as JSON, so you can check them or feed them into another tool.
 
