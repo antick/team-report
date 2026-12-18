@@ -18,7 +18,7 @@ _The demo dashboard, built from made-up data with `npx team-report demo`._
 
 ## Contents
 
-- [Quick start](#quick-start)
+- [Generate your report](#generate-your-report)
 - [Try the demo](#try-the-demo)
 - [Commands](#commands)
 - [Configuration](#configuration)
@@ -30,35 +30,91 @@ _The demo dashboard, built from made-up data with `npx team-report demo`._
 - [How it works](#how-it-works)
 - [Contributing](#contributing)
 
-## Quick start
+## Generate your report
 
-Requires Node.js 26 (the current LTS) or newer.
+You need Node.js 26 (the current LTS) or newer.
 
-```sh
-# 1. Write a starter config, then edit the repositories and team members
-npx team-report init
+### 1. Create a GitHub token
 
-# 2. Fetch the data (a read-only token is enough; see "Token" below)
-export GITHUB_TOKEN=github_pat_...
-npx team-report collect
-
-# 3. Build the static site and preview it
-npx team-report build
-npx team-report serve      # http://localhost:4173
-```
-
-`collect` writes `.team-report/dataset.json`. `build` writes the dashboard to `site/`. Add both folders to your `.gitignore`.
-
-### Token
-
-Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with **read-only** access to these repository permissions for the repositories you report on:
+Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new). Give it **read-only** access to these permissions on the repositories you report on:
 
 - Contents
 - Issues
 - Pull requests
 - Metadata
 
-A classic token with the `repo` scope (or `public_repo` for public repositories) also works. team-report reads the token from an environment variable (default `GITHUB_TOKEN`, then `GH_TOKEN`). It never writes the token to disk. Never commit tokens.
+A classic token with the `repo` scope (or `public_repo` for public repositories) also works. team-report reads the token from `GITHUB_TOKEN`, then `GH_TOKEN`. It never writes the token to disk. Never commit tokens.
+
+```sh
+export GITHUB_TOKEN=github_pat_...
+```
+
+### 2. Write the config
+
+```sh
+mkdir my-team-report && cd my-team-report
+npx team-report init
+```
+
+Edit `team-report.config.json`. Set at least:
+
+- `repositories` (or `org`): what to report on.
+- `members`: GitHub login → display name for each person on the team.
+- `timezone`: your team's time zone, such as `"Europe/Berlin"`.
+- `releaseBranches`: base branches that only receive promotions, such as `["main"]`. Leave it empty if every PR is new work.
+
+All keys are listed in [Configuration](#configuration).
+
+### 3. Fetch the data
+
+```sh
+npx team-report collect
+```
+
+This reads the last 12 months (`windowMonths`) into `.team-report/dataset.json`. Add `.team-report/` and `site/` to your `.gitignore`.
+
+### 4. Optional: add written summaries
+
+Add `"summary": { "provider": "anthropic" }` to the config. Then set your key and run `summarize`. `collect` also updates summaries when the key is set.
+
+```sh
+export ANTHROPIC_API_KEY=sk-ant-...
+npx team-report summarize
+```
+
+See [Written summaries](#written-summaries) for other providers. Skip this step if you don't want summaries. The dashboard works without them.
+
+### 5. Build and open the dashboard
+
+```sh
+npx team-report build
+npx team-report serve     # open http://localhost:4173
+```
+
+`build` writes a static site to `site/`. Pick a period at the top of the page. The URL keeps the range, so you can share the exact view.
+
+To see one period's numbers in the terminal instead:
+
+```sh
+npx team-report report --range last-week
+npx team-report report --from 2026-03-01 --to 2026-03-31
+```
+
+### 6. Optional: publish it and refresh it daily
+
+Follow [Deploy to GitHub Pages](#deploy-to-github-pages). A scheduled workflow then runs steps 3 to 5 every day and publishes the site. Check [who can see it](#deploy-to-github-pages) first.
+
+### Run from source
+
+Use this when the version you want isn't on npm yet. Replace `npx team-report` with `team-report` in the steps above.
+
+```sh
+git clone https://github.com/antick/team-report.git
+cd team-report
+npm ci
+npm run build
+npm link          # puts the team-report command on your PATH
+```
 
 ## Try the demo
 
@@ -133,13 +189,19 @@ The dashboard is a static folder, so any static host works. GitHub Pages with a 
 1. Create a repository for the report, or use an existing one, and add your `team-report.config.json`.
 2. Copy [`examples/github-pages.yml`](examples/github-pages.yml) to `.github/workflows/team-report.yml`.
 3. Under **Settings → Pages**, set **Source** to **GitHub Actions**.
-4. Under **Settings → Secrets and variables → Actions**, add `TEAM_REPORT_TOKEN`, a read-only token as described in [Token](#token). The built-in `GITHUB_TOKEN` only works when the report covers the same repository.
+4. Under **Settings → Secrets and variables → Actions**, add `TEAM_REPORT_TOKEN`, a read-only token as described in [step 1](#1-create-a-github-token). The built-in `GITHUB_TOKEN` only works when the report covers the same repository.
 5. Optional: add `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` for written summaries.
 6. Run the workflow from the **Actions** tab, or wait for the daily schedule.
 
 The workflow collects the data, builds the site and deploys it. It caches `.team-report/` between runs, so written summaries for unchanged periods are reused rather than generated again. All actions are pinned to commit SHAs.
 
-> **Who can see it?** GitHub Pages sites are public, unless your organization uses GitHub Enterprise Cloud, which can limit Pages to organization members. If titles shouldn't be public, set `"hideTitles": true`, or host the `site/` folder somewhere access-controlled.
+> **Who can see it?**
+>
+> - On GitHub Free, Pages needs a public repository.
+> - On GitHub Pro or Team, a private repository can use Pages, but anyone with the URL can open the site.
+> - Only GitHub Enterprise Cloud can limit a Pages site to organization members.
+>
+> If titles shouldn't be public, set `"hideTitles": true`. You can also host the `site/` folder somewhere access-controlled, or only view it locally with `team-report serve`.
 
 ## Written summaries
 
