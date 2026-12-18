@@ -1,16 +1,25 @@
 import type { ResolvedConfig } from '../config.ts';
 import { localDate, startOfLocalDay, subtractMonths } from '../time.ts';
-import { DATASET_SCHEMA_VERSION } from '../types.ts';
 import type { Actor, Dataset, IssueRecord, PullRequestRecord, Review, ReviewState } from '../types.ts';
+import { DATASET_SCHEMA_VERSION } from '../types.ts';
 import { GitHubError, type GraphQLClient } from './graphql.ts';
 import {
-  ISSUES, MERGED_PRS, OWNER_REPOS, PR_REVIEWS,
-  type IssuesResponse, type MergedPrsResponse, type OwnerReposResponse, type PrReviewsResponse,
-  type RawActor, type RawIssue, type RawPullRequest, type RawReview,
+  ISSUES,
+  type IssuesResponse,
+  MERGED_PRS,
+  type MergedPrsResponse,
+  OWNER_REPOS,
+  type OwnerReposResponse,
+  PR_REVIEWS,
+  type PrReviewsResponse,
+  type RawActor,
+  type RawIssue,
+  type RawPullRequest,
+  type RawReview,
 } from './queries.ts';
 
-export { createClient, GitHubError } from './graphql.ts';
 export type { GraphQLClient } from './graphql.ts';
+export { createClient, GitHubError } from './graphql.ts';
 
 export interface CollectOptions {
   client: GraphQLClient;
@@ -57,7 +66,7 @@ export function toPullRequest(repo: string, raw: RawPullRequest, extraReviews: R
 }
 
 export function toIssue(repo: string, raw: RawIssue): IssueRecord {
-  const closed = raw.closedAt ? raw.timelineItems?.nodes?.at(-1) ?? null : null;
+  const closed = raw.closedAt ? (raw.timelineItems?.nodes?.at(-1) ?? null) : null;
   const closer = closed?.closer;
   return {
     repo,
@@ -68,9 +77,10 @@ export function toIssue(repo: string, raw: RawIssue): IssueRecord {
     createdAt: raw.createdAt,
     closedAt: raw.closedAt,
     closedBy: toActor(closed?.actor),
-    closingPr: closer?.__typename === 'PullRequest' && closer.number !== undefined && closer.url
-      ? { repo: closer.repository?.nameWithOwner ?? repo, number: closer.number, url: closer.url }
-      : null,
+    closingPr:
+      closer?.__typename === 'PullRequest' && closer.number !== undefined && closer.url
+        ? { repo: closer.repository?.nameWithOwner ?? repo, number: closer.number, url: closer.url }
+        : null,
     labels: (raw.labels?.nodes ?? []).filter((l) => l !== null).map((l) => l.name),
   };
 }
@@ -84,7 +94,11 @@ export function windowStart(now: number, timezone: string, windowMonths: number)
  * Run `fetchPage` with a page size that halves after repeated server errors
  * (GitHub answers heavy GraphQL pages with 502s).
  */
-async function withAdaptivePageSize<T>(size: { value: number }, log: (m: string) => void, fetchPage: (first: number) => Promise<T>): Promise<T> {
+async function withAdaptivePageSize<T>(
+  size: { value: number },
+  log: (m: string) => void,
+  fetchPage: (first: number) => Promise<T>,
+): Promise<T> {
   for (;;) {
     try {
       return await fetchPage(size.value);
@@ -99,13 +113,23 @@ async function withAdaptivePageSize<T>(size: { value: number }, log: (m: string)
   }
 }
 
-export async function listOwnerRepos(client: GraphQLClient, config: Pick<ResolvedConfig, 'org' | 'exclude' | 'includeArchived' | 'includeForks'>): Promise<string[]> {
+export async function listOwnerRepos(
+  client: GraphQLClient,
+  config: Pick<ResolvedConfig, 'org' | 'exclude' | 'includeArchived' | 'includeForks'>,
+): Promise<string[]> {
   if (!config.org) return [];
   const repos: string[] = [];
   let after: string | null = null;
   do {
-    const data: OwnerReposResponse = await client.query<OwnerReposResponse>(OWNER_REPOS, { login: config.org, first: 100, after });
-    if (!data.repositoryOwner) throw new GitHubError(`GitHub user or organization "${config.org}" was not found or is not visible to this token.`);
+    const data: OwnerReposResponse = await client.query<OwnerReposResponse>(OWNER_REPOS, {
+      login: config.org,
+      first: 100,
+      after,
+    });
+    if (!data.repositoryOwner)
+      throw new GitHubError(
+        `GitHub user or organization "${config.org}" was not found or is not visible to this token.`,
+      );
     const page = data.repositoryOwner.repositories;
     for (const r of page.nodes) {
       if (!r) continue;
@@ -119,7 +143,13 @@ export async function listOwnerRepos(client: GraphQLClient, config: Pick<Resolve
   return repos;
 }
 
-async function fetchRemainingReviews(client: GraphQLClient, owner: string, name: string, number: number, after: string | null): Promise<RawReview[]> {
+async function fetchRemainingReviews(
+  client: GraphQLClient,
+  owner: string,
+  name: string,
+  number: number,
+  after: string | null,
+): Promise<RawReview[]> {
   const out: RawReview[] = [];
   let cursor = after;
   while (cursor) {
@@ -132,14 +162,21 @@ async function fetchRemainingReviews(client: GraphQLClient, owner: string, name:
   return out;
 }
 
-export async function collectMergedPrs(client: GraphQLClient, repo: string, since: number, until: number, opts: { pageSize: number; log: (m: string) => void }): Promise<PullRequestRecord[]> {
+export async function collectMergedPrs(
+  client: GraphQLClient,
+  repo: string,
+  since: number,
+  until: number,
+  opts: { pageSize: number; log: (m: string) => void },
+): Promise<PullRequestRecord[]> {
   const [owner, name] = repo.split('/') as [string, string];
   const size = { value: opts.pageSize };
   const out: PullRequestRecord[] = [];
   let after: string | null = null;
   for (;;) {
     const data: MergedPrsResponse = await withAdaptivePageSize(size, opts.log, (first) =>
-      client.query<MergedPrsResponse>(MERGED_PRS, { owner, name, first, after }));
+      client.query<MergedPrsResponse>(MERGED_PRS, { owner, name, first, after }),
+    );
     if (!data.repository) throw new GitHubError(`Repository "${repo}" was not found or is not visible to this token.`);
     const page = data.repository.pullRequests;
     let reachedOlder = false;
@@ -147,7 +184,10 @@ export async function collectMergedPrs(client: GraphQLClient, repo: string, sinc
       if (!raw) continue;
       // Ordered by updatedAt, and a PR's updatedAt is never before its merge,
       // so once updatedAt is before the window nothing later can be inside it.
-      if (Date.parse(raw.updatedAt) < since) { reachedOlder = true; break; }
+      if (Date.parse(raw.updatedAt) < since) {
+        reachedOlder = true;
+        break;
+      }
       if (!raw.mergedAt) continue;
       const merged = Date.parse(raw.mergedAt);
       if (merged < since || merged >= until) continue;
@@ -162,7 +202,13 @@ export async function collectMergedPrs(client: GraphQLClient, repo: string, sinc
   return out;
 }
 
-export async function collectIssues(client: GraphQLClient, repo: string, since: number, until: number, opts: { pageSize: number; log: (m: string) => void }): Promise<IssueRecord[]> {
+export async function collectIssues(
+  client: GraphQLClient,
+  repo: string,
+  since: number,
+  until: number,
+  opts: { pageSize: number; log: (m: string) => void },
+): Promise<IssueRecord[]> {
   const [owner, name] = repo.split('/') as [string, string];
   const size = { value: opts.pageSize };
   const out: IssueRecord[] = [];
@@ -171,7 +217,8 @@ export async function collectIssues(client: GraphQLClient, repo: string, since: 
   const inWindow = (iso: string | null): boolean => iso !== null && Date.parse(iso) >= since && Date.parse(iso) < until;
   for (;;) {
     const data: IssuesResponse = await withAdaptivePageSize(size, opts.log, (first) =>
-      client.query<IssuesResponse>(ISSUES, { owner, name, first, after, since: sinceIso }));
+      client.query<IssuesResponse>(ISSUES, { owner, name, first, after, since: sinceIso }),
+    );
     if (!data.repository) throw new GitHubError(`Repository "${repo}" was not found or is not visible to this token.`);
     const page = data.repository.issues;
     for (const raw of page.nodes) {
@@ -199,9 +246,12 @@ export async function collect(config: ResolvedConfig, opts: CollectOptions): Pro
     seen.add(k);
     return true;
   });
-  if (repositories.length === 0) throw new GitHubError('No repositories to collect. Check "repositories", "org" and "exclude".');
+  if (repositories.length === 0)
+    throw new GitHubError('No repositories to collect. Check "repositories", "org" and "exclude".');
 
-  log(`Collecting ${repositories.length} repositor${repositories.length === 1 ? 'y' : 'ies'} since ${new Date(since).toISOString().slice(0, 10)}.`);
+  log(
+    `Collecting ${repositories.length} repositor${repositories.length === 1 ? 'y' : 'ies'} since ${new Date(since).toISOString().slice(0, 10)}.`,
+  );
   const pullRequests: PullRequestRecord[] = [];
   const issues: IssueRecord[] = [];
   for (const [i, repo] of repositories.entries()) {

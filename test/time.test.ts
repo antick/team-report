@@ -1,7 +1,14 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import {
-  addDays, calendarMonths, calendarWeeks, localDate, rangeBounds, resolvePreset, startOfLocalDay, weekBuckets,
+  addDays,
+  calendarMonths,
+  calendarWeeks,
+  localDate,
+  rangeBounds,
+  resolvePreset,
+  startOfLocalDay,
+  weekBuckets,
 } from '../src/time.ts';
 
 test('localDate uses the configured time zone', () => {
@@ -60,9 +67,15 @@ test('resolvePreset crosses the year and respects the zone at midnight', () => {
 });
 
 test('calendar weeks and months cover partial periods', () => {
-  assert.deepEqual(calendarMonths('2026-01-15', '2026-03-02').map((m) => m.from), ['2026-01-01', '2026-02-01', '2026-03-01']);
+  assert.deepEqual(
+    calendarMonths('2026-01-15', '2026-03-02').map((m) => m.from),
+    ['2026-01-01', '2026-02-01', '2026-03-01'],
+  );
   assert.equal(calendarMonths('2024-02-01', '2024-02-10')[0]?.to, '2024-02-29');
   const weeks = calendarWeeks('2026-03-04', '2026-03-16');
-  assert.deepEqual(weeks.map((w) => w.from), ['2026-03-02', '2026-03-09', '2026-03-16']);
+  assert.deepEqual(
+    weeks.map((w) => w.from),
+    ['2026-03-02', '2026-03-09', '2026-03-16'],
+  );
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
 });

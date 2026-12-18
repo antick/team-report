@@ -37,7 +37,10 @@ export function displayName(login: string, options: Pick<AnalysisOptions, 'membe
 }
 
 /** True when the PR targets a release/production branch and is a promotion, not new work. */
-export function isPromotion(pr: Pick<PullRequestRecord, 'repo' | 'baseRef'>, options: Pick<AnalysisOptions, 'releaseBranches'>): boolean {
+export function isPromotion(
+  pr: Pick<PullRequestRecord, 'repo' | 'baseRef'>,
+  options: Pick<AnalysisOptions, 'releaseBranches'>,
+): boolean {
   const base = pr.baseRef.toLowerCase();
   const repo = pr.repo.toLowerCase();
   return options.releaseBranches.some((entry) => {

@@ -87,9 +87,20 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
   const prTitles = new Map(data.pullRequests.map((pr) => [ticketKey(pr.repo, pr.number), pr.title]));
   const teamTickets = new Set<string>();
   const totals: PeriodReport['totals'] = {
-    mergedPrs: 0, tickets: 0, commits: 0, additions: 0, deletions: 0, filesChanged: 0,
-    contributors: 0, issuesCreated: 0, issuesClosed: 0, reviewsGiven: 0,
-    promotions: 0, botPrs: 0, botIssuesCreated: 0, botIssuesClosed: 0,
+    mergedPrs: 0,
+    tickets: 0,
+    commits: 0,
+    additions: 0,
+    deletions: 0,
+    filesChanged: 0,
+    contributors: 0,
+    issuesCreated: 0,
+    issuesClosed: 0,
+    reviewsGiven: 0,
+    promotions: 0,
+    botPrs: 0,
+    botIssuesCreated: 0,
+    botIssuesClosed: 0,
   };
   const mergedPrs: WorkItem[] = [];
   const promotions: WorkItem[] = [];
@@ -116,8 +127,14 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
     }
 
     const item: WorkItem = {
-      repo: pr.repo, number: pr.number, title: pr.title, url: pr.url,
-      login: pr.author?.login ?? null, name: displayName(authorLogin, options), type, at: pr.mergedAt,
+      repo: pr.repo,
+      number: pr.number,
+      title: pr.title,
+      url: pr.url,
+      login: pr.author?.login ?? null,
+      name: displayName(authorLogin, options),
+      type,
+      at: pr.mergedAt,
     };
 
     if (isBot(pr.author, options)) {
@@ -168,9 +185,14 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
         const w = bucketIndex(localDate(issue.createdAt, tz), range);
         if (issueFlow.created[w] !== undefined) issueFlow.created[w] += 1;
         createdIssues.push({
-          repo: issue.repo, number: issue.number, title: issue.title, url: issue.url,
-          login: issue.author?.login ?? null, name: displayName(login, options),
-          type: issueType(issue, null, options.prTypes), at: issue.createdAt,
+          repo: issue.repo,
+          number: issue.number,
+          title: issue.title,
+          url: issue.url,
+          login: issue.author?.login ?? null,
+          name: displayName(login, options),
+          type: issueType(issue, null, options.prTypes),
+          at: issue.createdAt,
         });
       }
     }
@@ -184,7 +206,9 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
       totals.issuesClosed += 1;
       const w = bucketIndex(localDate(issue.closedAt, tz), range);
       if (issueFlow.closed[w] !== undefined) issueFlow.closed[w] += 1;
-      const closingTitle = issue.closingPr ? prTitles.get(ticketKey(issue.closingPr.repo, issue.closingPr.number)) ?? null : null;
+      const closingTitle = issue.closingPr
+        ? (prTitles.get(ticketKey(issue.closingPr.repo, issue.closingPr.number)) ?? null)
+        : null;
       pushClosedIssue(closedIssues, issue, closingTitle, options);
     }
   }
@@ -219,12 +243,22 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
   };
 }
 
-function pushClosedIssue(list: WorkItem[], issue: IssueRecord, closingTitle: string | null, options: AnalysisOptions): void {
+function pushClosedIssue(
+  list: WorkItem[],
+  issue: IssueRecord,
+  closingTitle: string | null,
+  options: AnalysisOptions,
+): void {
   const login = issue.closedBy?.login ?? null;
   list.push({
-    repo: issue.repo, number: issue.number, title: issue.title, url: issue.url,
-    login, name: login ? displayName(login, options) : 'Unknown',
-    type: issueType(issue, closingTitle, options.prTypes), at: issue.closedAt ?? issue.createdAt,
+    repo: issue.repo,
+    number: issue.number,
+    title: issue.title,
+    url: issue.url,
+    login,
+    name: login ? displayName(login, options) : 'Unknown',
+    type: issueType(issue, closingTitle, options.prTypes),
+    at: issue.closedAt ?? issue.createdAt,
   });
 }
 

@@ -1,5 +1,5 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { ConfigError, resolveConfig } from '../src/config.ts';
 
 test('resolveConfig fills defaults', () => {
@@ -24,7 +24,10 @@ test('resolveConfig normalises members, bots, prTypes and release branches', () 
   });
   assert.deepEqual(c.analysis.members, { ada: 'Ada L.', grace: 'grace' });
   assert.deepEqual(c.analysis.bots, ['ci-user']);
-  assert.deepEqual(c.analysis.prTypes, [{ type: 'FIX', prefixes: ['fix'] }, { type: 'Feature', prefixes: ['feature', 'feat', 'update'] }]);
+  assert.deepEqual(c.analysis.prTypes, [
+    { type: 'FIX', prefixes: ['fix'] },
+    { type: 'Feature', prefixes: ['feature', 'feat', 'update'] },
+  ]);
   assert.deepEqual(c.analysis.releaseBranches, ['main']);
   assert.equal(c.analysis.weekStartsOn, 0);
 });
@@ -47,7 +50,10 @@ test('resolveConfig rejects invalid input with a clear message', () => {
     [[], /object/],
   ];
   for (const [input, message] of bad) {
-    assert.throws(() => resolveConfig(input), (err: unknown) => err instanceof ConfigError && message.test(err.message));
+    assert.throws(
+      () => resolveConfig(input),
+      (err: unknown) => err instanceof ConfigError && message.test(err.message),
+    );
   }
 });
 

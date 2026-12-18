@@ -43,7 +43,9 @@ Options:
 
 Docs: https://github.com/antick/team-report#readme`;
 
-const log = (message: string): void => { process.stderr.write(`${message}\n`); };
+const log = (message: string): void => {
+  process.stderr.write(`${message}\n`);
+};
 
 class UsageError extends Error {}
 
@@ -69,7 +71,8 @@ async function readJson<T>(path: string): Promise<T> {
 async function readDataset(path: string): Promise<Dataset> {
   if (!existsSync(path)) throw new UsageError(`No collected data at ${path}. Run "team-report collect" first.`);
   const ds = await readJson<Dataset>(path);
-  if (ds.schemaVersion !== DATASET_SCHEMA_VERSION) throw new UsageError(`${path} was written by an incompatible version. Run "team-report collect" again.`);
+  if (ds.schemaVersion !== DATASET_SCHEMA_VERSION)
+    throw new UsageError(`${path} was written by an incompatible version. Run "team-report collect" again.`);
   return ds;
 }
 
@@ -82,9 +85,15 @@ async function writeJson(path: string, value: unknown): Promise<void> {
   await writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-async function runSummaries(config: ResolvedConfig, dataset: Dataset, summariesPath: string, required: boolean): Promise<void> {
+async function runSummaries(
+  config: ResolvedConfig,
+  dataset: Dataset,
+  summariesPath: string,
+  required: boolean,
+): Promise<void> {
   if (!config.summary) {
-    if (required) throw new UsageError('No "summary" provider in the config. See the README section "Written summaries".');
+    if (required)
+      throw new UsageError('No "summary" provider in the config. See the README section "Written summaries".');
     return;
   }
   if (config.hideTitles) {
@@ -100,12 +109,15 @@ async function runSummaries(config: ResolvedConfig, dataset: Dataset, summariesP
   }
   const result = await summarize(dataset, config, await readSummaries(summariesPath), { apiKey, log });
   await writeJson(summariesPath, result.store);
-  log(`Summaries: ${result.generated} written, ${result.reused} unchanged, ${result.skipped} periods without activity${result.failed ? `, ${result.failed} failed` : ''}.`);
+  log(
+    `Summaries: ${result.generated} written, ${result.reused} unchanged, ${result.skipped} periods without activity${result.failed ? `, ${result.failed} failed` : ''}.`,
+  );
 }
 
 function parseRange(values: { from?: string; to?: string; range?: string }, config: ResolvedConfig): DateRange {
   if (values.from || values.to) {
-    if (!values.from || !values.to || !isValidDate(values.from) || !isValidDate(values.to)) throw new UsageError('--from and --to must both be dates like 2026-03-01');
+    if (!values.from || !values.to || !isValidDate(values.from) || !isValidDate(values.to))
+      throw new UsageError('--from and --to must both be dates like 2026-03-01');
     if (values.from > values.to) throw new UsageError('--from must be on or before --to');
     return { from: values.from, to: values.to };
   }
@@ -115,7 +127,8 @@ function parseRange(values: { from?: string; to?: string; range?: string }, conf
 }
 
 async function startServer(dir: string, port: number): Promise<void> {
-  if (!existsSync(join(dir, 'index.html'))) throw new UsageError(`Nothing to serve in ${dir}. Run "team-report build" first.`);
+  if (!existsSync(join(dir, 'index.html')))
+    throw new UsageError(`Nothing to serve in ${dir}. Run "team-report build" first.`);
   const server = await serve(dir, port);
   const address = server.address();
   const actual = typeof address === 'object' && address ? address.port : port;
@@ -132,7 +145,13 @@ const STARTER = {
   hideTitles: false,
 };
 
-export async function main(argv: string[], cwd = process.cwd(), print: (text: string) => void = (t) => { process.stdout.write(t); }): Promise<number> {
+export async function main(
+  argv: string[],
+  cwd = process.cwd(),
+  print: (text: string) => void = (t) => {
+    process.stdout.write(t);
+  },
+): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -151,10 +170,17 @@ export async function main(argv: string[], cwd = process.cwd(), print: (text: st
     },
   });
   const command = positionals[0];
-  if (values.version) { print(`${await version()}\n`); return 0; }
-  if (values.help || !command) { print(`${HELP}\n`); return command || values.help ? 0 : 1; }
+  if (values.version) {
+    print(`${await version()}\n`);
+    return 0;
+  }
+  if (values.help || !command) {
+    print(`${HELP}\n`);
+    return command || values.help ? 0 : 1;
+  }
   const port = values.port === undefined ? 4173 : Number(values.port);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be a number between 0 and 65535');
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    throw new UsageError('--port must be a number between 0 and 65535');
 
   switch (command) {
     case 'init': {
@@ -167,8 +193,14 @@ export async function main(argv: string[], cwd = process.cwd(), print: (text: st
     case 'collect': {
       const config = await loadConfig(cwd, values.config);
       const token = process.env[config.github.tokenEnv] ?? process.env.GH_TOKEN;
-      if (!token) throw new UsageError(`Set ${config.github.tokenEnv} to a GitHub token with read access to the repositories.`);
-      const client = createClient({ token, apiUrl: config.github.apiUrl, log, userAgent: `team-report/${await version()}` });
+      if (!token)
+        throw new UsageError(`Set ${config.github.tokenEnv} to a GitHub token with read access to the repositories.`);
+      const client = createClient({
+        token,
+        apiUrl: config.github.apiUrl,
+        log,
+        userAgent: `team-report/${await version()}`,
+      });
       const dataset = await collect(config, { client, log });
       const p = paths(config, cwd);
       await writeJson(p.dataset, dataset);
@@ -194,7 +226,9 @@ export async function main(argv: string[], cwd = process.cwd(), print: (text: st
     case 'serve': {
       let dir = values.out ? resolve(cwd, values.out) : null;
       if (!dir) {
-        try { dir = paths(await loadConfig(cwd, values.config), cwd).out; } catch (err) {
+        try {
+          dir = paths(await loadConfig(cwd, values.config), cwd).out;
+        } catch (err) {
           if (!(err instanceof ConfigError)) throw err;
           dir = resolve(cwd, 'site');
         }
@@ -235,11 +269,15 @@ function isEntry(): boolean {
 
 if (isEntry()) {
   main(process.argv.slice(2)).then(
-    (code) => { if (code >= 0) process.exitCode = code; },
+    (code) => {
+      if (code >= 0) process.exitCode = code;
+    },
     (err: unknown) => {
       if (err instanceof UsageError || err instanceof ConfigError) log(`Error: ${err.message}`);
-      else if (err instanceof Error && (err.name === 'GitHubError' || err.name === 'ProviderError')) log(`Error: ${err.message}`);
-      else if (err instanceof Error && 'code' in err && (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) log(`Error: ${err.message}\nRun "team-report --help".`);
+      else if (err instanceof Error && (err.name === 'GitHubError' || err.name === 'ProviderError'))
+        log(`Error: ${err.message}`);
+      else if (err instanceof Error && 'code' in err && (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS'))
+        log(`Error: ${err.message}\nRun "team-report --help".`);
       else log(err instanceof Error ? (err.stack ?? err.message) : String(err));
       process.exitCode = 1;
     },

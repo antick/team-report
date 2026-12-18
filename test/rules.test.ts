@@ -1,5 +1,5 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { DEFAULT_PR_TYPES, isBot, isPromotion, issueType, median, prTickets, prType } from '../src/analyze/rules.ts';
 import { issue, pr } from './helpers.ts';
 
@@ -52,13 +52,20 @@ test('prTickets combines closing issues and title references once', () => {
     repo: 'acme/app',
     number: 50,
     title: 'fix: #12 and acme/api#7 (again #12)',
-    closingIssues: [{ repo: 'acme/app', number: 12, url: '', title: '' }, { repo: 'acme/app', number: 13, url: '', title: '' }],
+    closingIssues: [
+      { repo: 'acme/app', number: 12, url: '', title: '' },
+      { repo: 'acme/app', number: 13, url: '', title: '' },
+    ],
   });
   assert.deepEqual([...prTickets(p, new Set())].sort(), ['acme/api#7', 'acme/app#12', 'acme/app#13']);
 });
 
 test('prTickets ignores references to known PRs (stacked PRs), its own number and non-references', () => {
-  const p = pr({ repo: 'acme/app', number: 51, title: 'feat: part 2, stacked on #50 (#51) for #14, see abc#9 and &#38;' });
+  const p = pr({
+    repo: 'acme/app',
+    number: 51,
+    title: 'feat: part 2, stacked on #50 (#51) for #14, see abc#9 and &#38;',
+  });
   assert.deepEqual([...prTickets(p, new Set(['acme/app#50']))], ['acme/app#14']);
 });
 

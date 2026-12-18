@@ -31,7 +31,10 @@ export function serve(dir: string, port: number, host = '127.0.0.1'): Promise<Se
         res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
         return;
       }
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.writeHead(200, {
+        'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
+        'cache-control': 'no-cache',
+      });
       createReadStream(file).pipe(res);
     } catch {
       res.writeHead(400).end('Bad request');

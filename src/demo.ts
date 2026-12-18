@@ -4,11 +4,11 @@
  * Every name, repository and title here is made up.
  */
 import { analyze, groupBy } from './analyze/report.ts';
-import { resolveConfig, type ResolvedConfig } from './config.ts';
-import { addDays, calendarMonths, calendarWeeks, dayOfWeek, localDate, startOfLocalDay } from './time.ts';
-import { DATASET_SCHEMA_VERSION } from './types.ts';
-import type { Actor, Dataset, IssueRecord, PullRequestRecord, Review, Summary, SummaryStore } from './types.ts';
 import { windowStart } from './collect/index.ts';
+import { type ResolvedConfig, resolveConfig } from './config.ts';
+import { addDays, calendarMonths, calendarWeeks, dayOfWeek, localDate, startOfLocalDay } from './time.ts';
+import type { Actor, Dataset, IssueRecord, PullRequestRecord, Review, Summary, SummaryStore } from './types.ts';
+import { DATASET_SCHEMA_VERSION } from './types.ts';
 
 export const DEMO_CONFIG = {
   title: 'Demo team report',
@@ -48,9 +48,40 @@ const PEOPLE: Array<{ login: string; rate: number }> = [
   { login: 'jdoe-contractor', rate: 0.08 },
 ];
 
-const AREAS = ['checkout', 'search', 'onboarding', 'billing', 'notifications', 'settings', 'reports', 'auth', 'export', 'dashboard'];
-const THINGS = ['saved filters', 'CSV export', 'dark mode toggle', 'bulk edit', 'audit log', 'team invites', 'webhook retries', 'usage chart', 'SSO login', 'keyboard shortcuts'];
-const PROBLEMS = ['timeout', 'empty state', 'race condition', 'rounding error', 'missing translation', 'stale cache', 'double submit', 'broken pagination'];
+const AREAS = [
+  'checkout',
+  'search',
+  'onboarding',
+  'billing',
+  'notifications',
+  'settings',
+  'reports',
+  'auth',
+  'export',
+  'dashboard',
+];
+const THINGS = [
+  'saved filters',
+  'CSV export',
+  'dark mode toggle',
+  'bulk edit',
+  'audit log',
+  'team invites',
+  'webhook retries',
+  'usage chart',
+  'SSO login',
+  'keyboard shortcuts',
+];
+const PROBLEMS = [
+  'timeout',
+  'empty state',
+  'race condition',
+  'rounding error',
+  'missing translation',
+  'stale cache',
+  'double submit',
+  'broken pagination',
+];
 const TEMPLATES: Array<[string, number, (r: () => number) => string]> = [
   ['feat', 0.28, (r) => `add ${pick(r, THINGS)} to ${pick(r, AREAS)}`],
   ['fix', 0.3, (r) => `handle ${pick(r, PROBLEMS)} in ${pick(r, AREAS)}`],
@@ -114,13 +145,21 @@ export function demoDataset(now: number, config = demoConfig()): Dataset {
 
       if (r() < 0.6) {
         const issueNumber = nextNumber(repo);
-        const issueTitle = type === 'fix' ? `Bug: ${title.replace(/^fix: /, '')}` : `Request: ${title.replace(/^\w+: /, '')}`;
+        const issueTitle =
+          type === 'fix' ? `Bug: ${title.replace(/^fix: /, '')}` : `Request: ${title.replace(/^\w+: /, '')}`;
         const url = `https://github.com/${repo}/issues/${issueNumber}`;
         const reporter = pick(r, PEOPLE.slice(0, 6)).login;
         const issueCreated = before(createdAt, 2 + r() * 400);
         issues.push({
-          repo, number: issueNumber, title: issueTitle, url, author: user(reporter), createdAt: issueCreated,
-          closedAt: mergedAt, closedBy: user(person.login), closingPr: { repo, number, url: `https://github.com/${repo}/pull/${number}` },
+          repo,
+          number: issueNumber,
+          title: issueTitle,
+          url,
+          author: user(reporter),
+          createdAt: issueCreated,
+          closedAt: mergedAt,
+          closedBy: user(person.login),
+          closingPr: { repo, number, url: `https://github.com/${repo}/pull/${number}` },
           labels: type === 'fix' ? ['bug'] : type === 'feat' ? ['enhancement'] : [],
         });
         if (r() < 0.5) closingIssues.push({ repo, number: issueNumber, url, title: issueTitle });
@@ -128,15 +167,36 @@ export function demoDataset(now: number, config = demoConfig()): Dataset {
       }
 
       const reviewers = PEOPLE.slice(0, 6).filter((p) => p.login !== person.login && r() < 0.35);
-      const reviews: Review[] = reviewers.map((p) => ({ author: user(p.login), state: r() < 0.75 ? 'APPROVED' : 'CHANGES_REQUESTED', submittedAt: before(mergedAt, r() * 4) }));
+      const reviews: Review[] = reviewers.map((p) => ({
+        author: user(p.login),
+        state: r() < 0.75 ? 'APPROVED' : 'CHANGES_REQUESTED',
+        submittedAt: before(mergedAt, r() * 4),
+      }));
       if (r() < 0.2) reviews.push({ author: user(person.login), state: 'COMMENTED', submittedAt: before(mergedAt, 1) });
-      if (r() < 0.3) reviews.push({ author: { login: 'review-assistant', isBot: true }, state: 'COMMENTED', submittedAt: createdAt });
+      if (r() < 0.3)
+        reviews.push({
+          author: { login: 'review-assistant', isBot: true },
+          state: 'COMMENTED',
+          submittedAt: createdAt,
+        });
 
       prs.push({
-        repo, number, title, url: `https://github.com/${repo}/pull/${number}`, author: user(person.login),
-        baseRef: 'develop', headRef: `${person.login}/${number}`, createdAt, mergedAt,
-        commits: 1 + Math.floor(r() ** 2 * 9), additions: Math.floor(5 + r() ** 3 * 600), deletions: Math.floor(r() ** 3 * 300),
-        changedFiles: 1 + Math.floor(r() ** 2 * 14), closingIssues, reviews, reviewThreads: Math.floor(r() ** 2 * 6),
+        repo,
+        number,
+        title,
+        url: `https://github.com/${repo}/pull/${number}`,
+        author: user(person.login),
+        baseRef: 'develop',
+        headRef: `${person.login}/${number}`,
+        createdAt,
+        mergedAt,
+        commits: 1 + Math.floor(r() ** 2 * 9),
+        additions: Math.floor(5 + r() ** 3 * 600),
+        deletions: Math.floor(r() ** 3 * 300),
+        changedFiles: 1 + Math.floor(r() ** 2 * 14),
+        closingIssues,
+        reviews,
+        reviewThreads: Math.floor(r() ** 2 * 6),
       });
     }
 
@@ -147,10 +207,22 @@ export function demoDataset(now: number, config = demoConfig()): Dataset {
       const mergedAt = at(day, 8);
       if (Date.parse(mergedAt) <= now) {
         prs.push({
-          repo, number, title: 'chore(deps): bump dependencies', url: `https://github.com/${repo}/pull/${number}`,
-          author: { login: 'dependabot', isBot: true }, baseRef: 'develop', headRef: `dependabot/${number}`,
-          createdAt: before(mergedAt, 20), mergedAt, commits: 1, additions: 40, deletions: 38, changedFiles: 2,
-          closingIssues: [], reviews: [{ author: user('linus'), state: 'APPROVED', submittedAt: before(mergedAt, 1) }], reviewThreads: 0,
+          repo,
+          number,
+          title: 'chore(deps): bump dependencies',
+          url: `https://github.com/${repo}/pull/${number}`,
+          author: { login: 'dependabot', isBot: true },
+          baseRef: 'develop',
+          headRef: `dependabot/${number}`,
+          createdAt: before(mergedAt, 20),
+          mergedAt,
+          commits: 1,
+          additions: 40,
+          deletions: 38,
+          changedFiles: 2,
+          closingIssues: [],
+          reviews: [{ author: user('linus'), state: 'APPROVED', submittedAt: before(mergedAt, 1) }],
+          reviewThreads: 0,
         });
       }
     }
@@ -160,10 +232,22 @@ export function demoDataset(now: number, config = demoConfig()): Dataset {
         const mergedAt = at(day, 15);
         if (Date.parse(mergedAt) > now) continue;
         prs.push({
-          repo, number, title: `Release ${day}`, url: `https://github.com/${repo}/pull/${number}`,
-          author: user(pick(r, PEOPLE.slice(0, 3)).login), baseRef: 'main', headRef: 'develop',
-          createdAt: before(mergedAt, 3), mergedAt, commits: 20 + Math.floor(r() * 30), additions: 2000, deletions: 900, changedFiles: 60,
-          closingIssues: [], reviews: [{ author: user('grace'), state: 'APPROVED', submittedAt: before(mergedAt, 1) }], reviewThreads: 0,
+          repo,
+          number,
+          title: `Release ${day}`,
+          url: `https://github.com/${repo}/pull/${number}`,
+          author: user(pick(r, PEOPLE.slice(0, 3)).login),
+          baseRef: 'main',
+          headRef: 'develop',
+          createdAt: before(mergedAt, 3),
+          mergedAt,
+          commits: 20 + Math.floor(r() * 30),
+          additions: 2000,
+          deletions: 900,
+          changedFiles: 60,
+          closingIssues: [],
+          reviews: [{ author: user('grace'), state: 'APPROVED', submittedAt: before(mergedAt, 1) }],
+          reviewThreads: 0,
         });
       }
     }
@@ -176,10 +260,16 @@ export function demoDataset(now: number, config = demoConfig()): Dataset {
       if (Date.parse(createdAt) <= now) {
         const staleClosed = r() < 0.15 && day < addDays(last, -30);
         issues.push({
-          repo, number, title: `${pick(r, ['Bug', 'Request', 'Question'])}: ${pick(r, THINGS)} in ${pick(r, AREAS)}`,
-          url: `https://github.com/${repo}/issues/${number}`, author: r() < 0.08 ? { login: 'github-actions', isBot: true } : user(pick(r, PEOPLE).login),
-          createdAt, closedAt: staleClosed ? at(addDays(day, 30), 3) : null, closedBy: staleClosed ? { login: 'stale', isBot: true } : null,
-          closingPr: null, labels: [],
+          repo,
+          number,
+          title: `${pick(r, ['Bug', 'Request', 'Question'])}: ${pick(r, THINGS)} in ${pick(r, AREAS)}`,
+          url: `https://github.com/${repo}/issues/${number}`,
+          author: r() < 0.08 ? { login: 'github-actions', isBot: true } : user(pick(r, PEOPLE).login),
+          createdAt,
+          closedAt: staleClosed ? at(addDays(day, 30), 3) : null,
+          closedBy: staleClosed ? { login: 'stale', isBot: true } : null,
+          closingPr: null,
+          labels: [],
         });
       }
     }
@@ -201,8 +291,12 @@ export function demoSummaries(dataset: Dataset, config = demoConfig()): SummaryS
   const first = localDate(dataset.window.since, tz);
   const last = localDate(dataset.generatedAt, tz);
   const periods = [
-    ...calendarWeeks(first, last, config.analysis.weekStartsOn).slice(-6).map((range) => ({ kind: 'week' as const, range })),
-    ...calendarMonths(first, last).slice(-3).map((range) => ({ kind: 'month' as const, range })),
+    ...calendarWeeks(first, last, config.analysis.weekStartsOn)
+      .slice(-6)
+      .map((range) => ({ kind: 'week' as const, range })),
+    ...calendarMonths(first, last)
+      .slice(-3)
+      .map((range) => ({ kind: 'month' as const, range })),
   ];
   const summaries: Summary[] = [];
   for (const { kind, range } of periods) {
@@ -210,16 +304,25 @@ export function demoSummaries(dataset: Dataset, config = demoConfig()): SummaryS
     const report = analyze(dataset, clipped, config.analysis);
     if (!report.mergedPrs.length) continue;
     const byType = groupBy(report.mergedPrs, (i) => i.type);
-    const lead = byType.slice(0, 3).map((g) => `${g.items.length} ${g.key}`).join(', ');
+    const lead = byType
+      .slice(0, 3)
+      .map((g) => `${g.items.length} ${g.key}`)
+      .join(', ');
     const lines = [
       `The team merged ${report.totals.mergedPrs} pull requests across ${report.totals.tickets} tickets (${lead}) and closed ${report.totals.issuesClosed} issues.`,
       ...byType.slice(0, 3).map((g) => {
         const item = g.items[0];
-        return item ? `- ${g.key}: ${item.title?.replace(/^\w+(\([^)]*\))?:\s*/, '')} (${item.name})${g.items.length > 1 ? ` and ${g.items.length - 1} more` : ''}.` : '';
+        return item
+          ? `- ${g.key}: ${item.title?.replace(/^\w+(\([^)]*\))?:\s*/, '')} (${item.name})${g.items.length > 1 ? ` and ${g.items.length - 1} more` : ''}.`
+          : '';
       }),
     ];
     summaries.push({
-      kind, range: clipped, text: lines.join('\n'), inputHash: 'demo', model: 'sample text (no LLM)',
+      kind,
+      range: clipped,
+      text: lines.join('\n'),
+      inputHash: 'demo',
+      model: 'sample text (no LLM)',
       generatedAt: dataset.generatedAt,
     });
   }

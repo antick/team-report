@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prType, UNTAGGED } from '../analyze/rules.ts';
 import type { ResolvedConfig } from '../config.ts';
-import { DATASET_SCHEMA_VERSION } from '../types.ts';
 import type { Dataset, PrTypeRule, PullRequestRecord, SiteData, SummaryStore } from '../types.ts';
+import { DATASET_SCHEMA_VERSION } from '../types.ts';
 
 export const SITE_ASSETS = ['index.html', 'app.js', 'styles.css'] as const;
 
@@ -49,7 +49,7 @@ export function toSiteData(dataset: Dataset, summaries: SummaryStore | null, con
     pullRequests: hide ? dataset.pullRequests.map((pr) => redactPr(pr, config.analysis.prTypes)) : dataset.pullRequests,
     issues: hide ? dataset.issues.map((i) => ({ ...i, title: '' })) : dataset.issues,
     // Summaries quote titles, so they are never published when titles are hidden.
-    summaries: hide ? [] : summaries?.summaries ?? [],
+    summaries: hide ? [] : (summaries?.summaries ?? []),
   };
 }
 
@@ -63,7 +63,9 @@ export async function writeFileAtomic(path: string, content: string): Promise<vo
 export async function writeSite(site: SiteData, outDir: string, assetsDir = defaultAssetsDir()): Promise<string[]> {
   for (const f of SITE_ASSETS) {
     if (!existsSync(join(assetsDir, f))) {
-      throw new Error(`Dashboard asset ${f} is missing from ${assetsDir}. Run "npm run build" first if you are working from source.`);
+      throw new Error(
+        `Dashboard asset ${f} is missing from ${assetsDir}. Run "npm run build" first if you are working from source.`,
+      );
     }
   }
   await mkdir(outDir, { recursive: true });

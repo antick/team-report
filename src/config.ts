@@ -101,7 +101,8 @@ function stringArray(v: unknown, field: string): string[] {
 
 function positiveInt(v: unknown, field: string, fallback: number, max = 1000): number {
   if (v === undefined) return fallback;
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > max) fail(`"${field}" must be a whole number between 0 and ${max}`);
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > max)
+    fail(`"${field}" must be a whole number between 0 and ${max}`);
   return v;
 }
 
@@ -146,7 +147,12 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
 
   const repositories = stringArray(c.repositories, 'repositories');
   for (const r of repositories) if (!REPO_RE.test(r)) fail(`"${r}" in "repositories" must look like "owner/name"`);
-  const org = c.org === undefined ? null : typeof c.org === 'string' && c.org.trim() ? c.org.trim() : fail('"org" must be a string');
+  const org =
+    c.org === undefined
+      ? null
+      : typeof c.org === 'string' && c.org.trim()
+        ? c.org.trim()
+        : fail('"org" must be a string');
   if (!org && repositories.length === 0) fail('Set "repositories" (["owner/name", …]) or "org"');
 
   const timezone = c.timezone ?? 'UTC';
@@ -158,12 +164,14 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
 
   let weekStartsOn: number;
   if (typeof c.weekStartsOn === 'string') {
-    weekStartsOn = WEEKDAYS[c.weekStartsOn.toLowerCase()] ?? fail('"weekStartsOn" must be "monday", "sunday", "saturday" or 0–6');
+    weekStartsOn =
+      WEEKDAYS[c.weekStartsOn.toLowerCase()] ?? fail('"weekStartsOn" must be "monday", "sunday", "saturday" or 0–6');
   } else {
     weekStartsOn = positiveInt(c.weekStartsOn, 'weekStartsOn', 1, 6);
   }
 
-  const releaseBranches = typeof c.releaseBranches === 'string' ? [c.releaseBranches] : stringArray(c.releaseBranches, 'releaseBranches');
+  const releaseBranches =
+    typeof c.releaseBranches === 'string' ? [c.releaseBranches] : stringArray(c.releaseBranches, 'releaseBranches');
 
   let summary: ResolvedConfig['summary'] = null;
   if (c.summary) {
@@ -225,7 +233,8 @@ export function findConfig(cwd: string): string | null {
 
 export async function loadConfig(cwd: string, explicitPath?: string): Promise<ResolvedConfig> {
   const path = explicitPath ? resolve(cwd, explicitPath) : findConfig(cwd);
-  if (!path) fail(`No config found. Create ${CONFIG_FILES[0]} (see examples/team-report.config.json) or pass --config.`);
+  if (!path)
+    fail(`No config found. Create ${CONFIG_FILES[0]} (see examples/team-report.config.json) or pass --config.`);
   if (!existsSync(path)) fail(`Config file not found: ${path}`);
   let raw: unknown;
   if (path.endsWith('.json')) {

@@ -1,5 +1,5 @@
-import type { Actor, AnalysisOptions, IssueRecord, PullRequestRecord, Review } from '../src/types.ts';
 import { DEFAULT_PR_TYPES } from '../src/analyze/rules.ts';
+import type { Actor, AnalysisOptions, IssueRecord, PullRequestRecord, Review } from '../src/types.ts';
 
 export const user = (login: string): Actor => ({ login, isBot: false });
 export const bot = (login: string): Actor => ({ login, isBot: true });

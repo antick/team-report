@@ -31,7 +31,14 @@ export function assertTimeZone(timeZone: string): void {
   formatter(timeZone);
 }
 
-interface Parts { year: number; month: number; day: number; hour: number; minute: number; second: number }
+interface Parts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
 
 function zonedParts(ms: number, timeZone: string): Parts {
   const out: Record<string, number> = {};
@@ -218,7 +225,10 @@ export function calendarMonths(from: string, to: string): DateRange[] {
   while (y < ty || (y === ty && m <= tm)) {
     out.push({ from: `${pad(y, 4)}-${pad(m)}-01`, to: lastDayOfMonth(y, m) });
     m += 1;
-    if (m > 12) { m = 1; y += 1; }
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
   }
   return out;
 }
@@ -230,7 +240,12 @@ export function formatDate(date: string, locale?: string, withYear = true): stri
   const key = `${locale ?? ''}|${withYear}`;
   let f = shortDate.get(key);
   if (!f) {
-    f = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+    f = new Intl.DateTimeFormat(locale, {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'short',
+      ...(withYear ? { year: 'numeric' } : {}),
+    });
     shortDate.set(key, f);
   }
   return f.format(new Date(`${date}T00:00:00Z`));

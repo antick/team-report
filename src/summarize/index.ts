@@ -9,10 +9,10 @@ import { analyze, groupBy } from '../analyze/report.ts';
 import type { ResolvedConfig } from '../config.ts';
 import { calendarMonths, calendarWeeks, daysBetween, formatRange, localDate } from '../time.ts';
 import type { Dataset, DateRange, PeriodReport, Summary, SummaryStore } from '../types.ts';
-import { complete, type CompletionRequest, type ProviderConfig } from './providers.ts';
+import { type CompletionRequest, complete, type ProviderConfig } from './providers.ts';
 
-export { complete, ProviderError } from './providers.ts';
 export type { CompletionRequest, ProviderConfig } from './providers.ts';
+export { complete, ProviderError } from './providers.ts';
 
 export const SYSTEM_PROMPT = `You write the "What shipped" note on an engineering team's activity dashboard.
 
@@ -31,7 +31,10 @@ export interface SummaryPeriod {
 }
 
 /** The most recent `weeks` calendar weeks and `months` calendar months inside the data window. */
-export function summaryPeriods(dataset: Pick<Dataset, 'window' | 'generatedAt'>, config: ResolvedConfig): SummaryPeriod[] {
+export function summaryPeriods(
+  dataset: Pick<Dataset, 'window' | 'generatedAt'>,
+  config: ResolvedConfig,
+): SummaryPeriod[] {
   const { timezone, weekStartsOn } = config.analysis;
   const first = localDate(dataset.window.since, timezone);
   const last = localDate(dataset.generatedAt, timezone);
@@ -42,8 +45,14 @@ export function summaryPeriods(dataset: Pick<Dataset, 'window' | 'generatedAt'>,
   if (!config.summary) return [];
   const { weeks, months } = config.summary;
   return [
-    ...(weeks ? calendarWeeks(first, last, weekStartsOn).slice(-weeks) : []).map((r) => ({ kind: 'week' as const, range: clip(r) })),
-    ...(months ? calendarMonths(first, last).slice(-months) : []).map((r) => ({ kind: 'month' as const, range: clip(r) })),
+    ...(weeks ? calendarWeeks(first, last, weekStartsOn).slice(-weeks) : []).map((r) => ({
+      kind: 'week' as const,
+      range: clip(r),
+    })),
+    ...(months ? calendarMonths(first, last).slice(-months) : []).map((r) => ({
+      kind: 'month' as const,
+      range: clip(r),
+    })),
   ];
 }
 
@@ -53,7 +62,9 @@ export function buildPrompt(report: PeriodReport, kind: 'week' | 'month'): strin
   const lines: string[] = [];
   lines.push(`Period: ${kind} of ${formatRange(report.range, 'en-GB')}`);
   const t = report.totals;
-  lines.push(`Totals: ${t.mergedPrs} merged PRs, ${t.tickets} tickets, ${t.issuesClosed} issues closed, ${t.issuesCreated} issues created, ${t.contributors} contributors.`);
+  lines.push(
+    `Totals: ${t.mergedPrs} merged PRs, ${t.tickets} tickets, ${t.issuesClosed} issues closed, ${t.issuesCreated} issues created, ${t.contributors} contributors.`,
+  );
   lines.push('', '<merged_pull_requests>');
   for (const g of groupBy(report.mergedPrs, (i) => i.type)) {
     lines.push(`${g.key}:`);
@@ -69,7 +80,10 @@ export function buildPrompt(report: PeriodReport, kind: 'week' | 'month'): strin
 }
 
 export function inputHash(prompt: string, provider: ProviderConfig, instructions: string): string {
-  return createHash('sha256').update(JSON.stringify([SYSTEM_PROMPT, instructions, provider.provider, provider.model, prompt])).digest('hex').slice(0, 32);
+  return createHash('sha256')
+    .update(JSON.stringify([SYSTEM_PROMPT, instructions, provider.provider, provider.model, prompt]))
+    .digest('hex')
+    .slice(0, 32);
 }
 
 export function emptyStore(): SummaryStore {
@@ -88,27 +102,55 @@ export interface SummarizeOptions {
  * Generate missing or stale summaries. Returns the updated store and how many
  * periods were generated, reused and skipped (no activity).
  */
-export async function summarize(dataset: Dataset, config: ResolvedConfig, store: SummaryStore, opts: SummarizeOptions): Promise<{ store: SummaryStore; generated: number; reused: number; skipped: number; failed: number }> {
+export async function summarize(
+  dataset: Dataset,
+  config: ResolvedConfig,
+  store: SummaryStore,
+  opts: SummarizeOptions,
+): Promise<{ store: SummaryStore; generated: number; reused: number; skipped: number; failed: number }> {
   if (!config.summary) return { store, generated: 0, reused: 0, skipped: 0, failed: 0 };
   const log = opts.log ?? (() => {});
-  const provider: ProviderConfig = { provider: config.summary.provider, model: config.summary.model, baseUrl: config.summary.baseUrl };
+  const provider: ProviderConfig = {
+    provider: config.summary.provider,
+    model: config.summary.model,
+    baseUrl: config.summary.baseUrl,
+  };
   const run = opts.completeFn ?? ((req: CompletionRequest) => complete(req));
-  const system = config.summary.instructions ? `${SYSTEM_PROMPT}\n\nAdditional instructions from the team:\n${config.summary.instructions}` : SYSTEM_PROMPT;
+  const system = config.summary.instructions
+    ? `${SYSTEM_PROMPT}\n\nAdditional instructions from the team:\n${config.summary.instructions}`
+    : SYSTEM_PROMPT;
   const existing = new Map(store.summaries.map((s) => [`${s.kind}:${s.range.from}`, s]));
   const next: Summary[] = [];
-  let generated = 0, reused = 0, skipped = 0, failed = 0;
+  let generated = 0,
+    reused = 0,
+    skipped = 0,
+    failed = 0;
 
   for (const period of summaryPeriods(dataset, config)) {
     const key = `${period.kind}:${period.range.from}`;
     const report = analyze(dataset, period.range, config.analysis);
     const prompt = buildPrompt(report, period.kind);
-    if (!prompt) { skipped += 1; continue; }
+    if (!prompt) {
+      skipped += 1;
+      continue;
+    }
     const hash = inputHash(prompt, provider, config.summary.instructions);
     const prior = existing.get(key);
-    if (prior && prior.inputHash === hash) { next.push(prior); reused += 1; continue; }
+    if (prior && prior.inputHash === hash) {
+      next.push(prior);
+      reused += 1;
+      continue;
+    }
     try {
       const text = await run({ ...provider, apiKey: opts.apiKey, system, prompt });
-      next.push({ kind: period.kind, range: period.range, text: text.trim(), inputHash: hash, model: provider.model, generatedAt: new Date(opts.now ?? Date.now()).toISOString() });
+      next.push({
+        kind: period.kind,
+        range: period.range,
+        text: text.trim(),
+        inputHash: hash,
+        model: provider.model,
+        generatedAt: new Date(opts.now ?? Date.now()).toISOString(),
+      });
       generated += 1;
       log(`Summarised ${period.kind} ${formatRange(period.range, 'en-GB')}.`);
     } catch (err) {

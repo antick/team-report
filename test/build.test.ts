@@ -1,11 +1,11 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
-import { redactPrTitle, toSiteData, writeSite } from '../src/build/index.ts';
 import { DEFAULT_PR_TYPES } from '../src/analyze/rules.ts';
+import { redactPrTitle, toSiteData, writeSite } from '../src/build/index.ts';
 import { resolveConfig } from '../src/config.ts';
 import type { Dataset } from '../src/types.ts';
 import { issue, pr } from './helpers.ts';
@@ -15,10 +15,27 @@ const dataset: Dataset = {
   generatedAt: '2026-03-31T12:00:00Z',
   window: { since: '2025-03-31T00:00:00Z', until: '2026-03-31T12:00:00Z' },
   repositories: ['acme/app'],
-  pullRequests: [pr({ title: 'fix(billing): refund Acme Corp invoice #12', closingIssues: [{ repo: 'acme/app', number: 13, url: 'u', title: 'Secret customer' }] })],
+  pullRequests: [
+    pr({
+      title: 'fix(billing): refund Acme Corp invoice #12',
+      closingIssues: [{ repo: 'acme/app', number: 13, url: 'u', title: 'Secret customer' }],
+    }),
+  ],
   issues: [issue({ title: 'Secret customer escalation' })],
 };
-const summaries = { schemaVersion: 1 as const, summaries: [{ kind: 'week' as const, range: { from: '2026-03-02', to: '2026-03-08' }, text: 'Refunded Acme', inputHash: 'h', model: 'm', generatedAt: '' }] };
+const summaries = {
+  schemaVersion: 1 as const,
+  summaries: [
+    {
+      kind: 'week' as const,
+      range: { from: '2026-03-02', to: '2026-03-08' },
+      text: 'Refunded Acme',
+      inputHash: 'h',
+      model: 'm',
+      generatedAt: '',
+    },
+  ],
+};
 
 test('redactPrTitle keeps only the type prefix and ticket references', () => {
   assert.equal(redactPrTitle('fix(billing): refund Acme Corp invoice #12', DEFAULT_PR_TYPES), 'fix: #12');
@@ -38,7 +55,10 @@ test('hideTitles removes titles and summaries but keeps every count the same', (
   const a = analyze(visible, range, visible.options);
   const b = analyze(hidden, range, hidden.options);
   assert.deepEqual(b.totals, a.totals);
-  assert.deepEqual(b.people.map((p) => [p.login, p.tickets, p.typeMix]), a.people.map((p) => [p.login, p.tickets, p.typeMix]));
+  assert.deepEqual(
+    b.people.map((p) => [p.login, p.tickets, p.typeMix]),
+    a.people.map((p) => [p.login, p.tickets, p.typeMix]),
+  );
 });
 
 test('writeSite copies assets and writes data.json', async () => {
@@ -52,5 +72,8 @@ test('writeSite copies assets and writes data.json', async () => {
 
 test('writeSite explains missing assets', async () => {
   const empty = await mkdtemp(join(tmpdir(), 'tr-empty-'));
-  await assert.rejects(writeSite(toSiteData(dataset, null, resolveConfig({ repositories: ['a/b'] })), join(empty, 'out'), empty), /npm run build/);
+  await assert.rejects(
+    writeSite(toSiteData(dataset, null, resolveConfig({ repositories: ['a/b'] })), join(empty, 'out'), empty),
+    /npm run build/,
+  );
 });

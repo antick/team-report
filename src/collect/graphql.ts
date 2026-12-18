@@ -4,7 +4,10 @@
  * failures so callers can retry with smaller pages.
  */
 
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<Response>;
+export type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
+) => Promise<Response>;
 
 export interface ClientOptions {
   token: string;
@@ -107,7 +110,11 @@ export function createClient(opts: ClientOptions): GraphQLClient {
         }
         if (res.status === 403 || res.status === 429) {
           const text = await res.text();
-          if (res.status === 403 && !/rate limit|abuse/i.test(text) && res.headers.get('x-ratelimit-remaining') !== '0') {
+          if (
+            res.status === 403 &&
+            !/rate limit|abuse/i.test(text) &&
+            res.headers.get('x-ratelimit-remaining') !== '0'
+          ) {
             throw new GitHubError(`GitHub refused the request (403): ${text.slice(0, 300)}`, 403);
           }
           const ms = rateLimitWait(res);

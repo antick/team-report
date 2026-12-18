@@ -1,15 +1,17 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { test } from 'node:test';
+import { analyze } from '../src/analyze/report.ts';
 import { main } from '../src/cli.ts';
 import { demoConfig, demoDataset } from '../src/demo.ts';
-import { analyze } from '../src/analyze/report.ts';
 
 async function capture(fn: (print: (t: string) => void) => Promise<unknown>): Promise<string> {
   let out = '';
-  await fn((t) => { out += t; });
+  await fn((t) => {
+    out += t;
+  });
   return out;
 }
 
@@ -34,7 +36,10 @@ test('init writes a starter config once', async () => {
 test('collect requires a token and commands require a config', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
   await assert.rejects(main(['build'], dir), /No config found/);
-  await writeFile(join(dir, 'team-report.config.json'), JSON.stringify({ repositories: ['a/b'], github: { tokenEnv: 'TR_TEST_UNSET_TOKEN' } }));
+  await writeFile(
+    join(dir, 'team-report.config.json'),
+    JSON.stringify({ repositories: ['a/b'], github: { tokenEnv: 'TR_TEST_UNSET_TOKEN' } }),
+  );
   const saved = process.env.GH_TOKEN;
   delete process.env.GH_TOKEN;
   try {
@@ -50,7 +55,16 @@ test('report prints the analyzer output for a custom range', async () => {
   const config = demoConfig();
   const now = Date.parse('2026-06-15T12:00:00Z');
   const dataset = demoDataset(now, config);
-  await writeFile(join(dir, 'team-report.config.json'), JSON.stringify({ repositories: config.repositories, timezone: config.analysis.timezone, members: config.analysis.members, releaseBranches: ['main'], bots: config.analysis.bots }));
+  await writeFile(
+    join(dir, 'team-report.config.json'),
+    JSON.stringify({
+      repositories: config.repositories,
+      timezone: config.analysis.timezone,
+      members: config.analysis.members,
+      releaseBranches: ['main'],
+      bots: config.analysis.bots,
+    }),
+  );
   await mkdir(join(dir, '.team-report'));
   await writeFile(join(dir, '.team-report', 'dataset.json'), JSON.stringify(dataset));
   const out = JSON.parse(await capture((p) => main(['report', '--from', '2026-05-01', '--to', '2026-05-31'], dir, p)));

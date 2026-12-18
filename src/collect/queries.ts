@@ -72,9 +72,19 @@ query Issues($owner: String!, $name: String!, $first: Int!, $after: String, $sin
   }
 }`;
 
-export interface PageInfo { hasNextPage: boolean; endCursor: string | null }
-export interface RawActor { login: string; __typename: string }
-export interface RawReview { state: string; submittedAt: string | null; author: RawActor | null }
+export interface PageInfo {
+  hasNextPage: boolean;
+  endCursor: string | null;
+}
+export interface RawActor {
+  login: string;
+  __typename: string;
+}
+export interface RawReview {
+  state: string;
+  submittedAt: string | null;
+  author: RawActor | null;
+}
 
 export interface RawPullRequest {
   number: number;
@@ -91,7 +101,9 @@ export interface RawPullRequest {
   author: RawActor | null;
   commits: { totalCount: number };
   reviewThreads: { totalCount: number };
-  closingIssuesReferences: { nodes: Array<{ number: number; title: string; url: string; repository: { nameWithOwner: string } } | null> } | null;
+  closingIssuesReferences: {
+    nodes: Array<{ number: number; title: string; url: string; repository: { nameWithOwner: string } } | null>;
+  } | null;
   reviews: { pageInfo: PageInfo; nodes: Array<RawReview | null> } | null;
 }
 
@@ -113,7 +125,10 @@ export interface RawIssue {
 
 export interface OwnerReposResponse {
   repositoryOwner: {
-    repositories: { pageInfo: PageInfo; nodes: Array<{ nameWithOwner: string; isArchived: boolean; isFork: boolean } | null> };
+    repositories: {
+      pageInfo: PageInfo;
+      nodes: Array<{ nameWithOwner: string; isArchived: boolean; isFork: boolean } | null>;
+    };
   } | null;
 }
 export interface MergedPrsResponse {

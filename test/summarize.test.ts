@@ -1,9 +1,9 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
 import { resolveConfig } from '../src/config.ts';
-import { buildPrompt, complete, emptyStore, ProviderError, summarize, summaryPeriods } from '../src/summarize/index.ts';
 import type { CompletionRequest } from '../src/summarize/index.ts';
+import { buildPrompt, complete, emptyStore, ProviderError, summarize, summaryPeriods } from '../src/summarize/index.ts';
 import type { Dataset } from '../src/types.ts';
 import { options, pr, user } from './helpers.ts';
 
@@ -47,7 +47,10 @@ test('buildPrompt groups items by type and returns null for empty periods', () =
 
 test('summarize generates, then reuses cached summaries until the input changes', async () => {
   const calls: CompletionRequest[] = [];
-  const completeFn = async (req: CompletionRequest): Promise<string> => { calls.push(req); return ` Summary ${calls.length} `; };
+  const completeFn = async (req: CompletionRequest): Promise<string> => {
+    calls.push(req);
+    return ` Summary ${calls.length} `;
+  };
   const first = await summarize(dataset(), config, emptyStore(), { apiKey: 'k', completeFn });
   assert.deepEqual([first.generated, first.reused, first.skipped], [2, 0, 1]);
   assert.deepEqual(first.store.summaries.map((s) => s.text).sort(), ['Summary 1', 'Summary 2']);
@@ -64,26 +67,51 @@ test('summarize generates, then reuses cached summaries until the input changes'
 test('summarize keeps the previous text when a call fails and stops on fatal errors', async () => {
   const ok = await summarize(dataset(), config, emptyStore(), { apiKey: 'k', completeFn: async () => 'Old' });
   const changed = dataset([...dataset().pullRequests, pr({ mergedAt: '2026-03-11T10:00:00Z' })]);
-  const failed = await summarize(changed, config, ok.store, { apiKey: 'k', completeFn: async () => { throw new ProviderError('busy'); } });
+  const failed = await summarize(changed, config, ok.store, {
+    apiKey: 'k',
+    completeFn: async () => {
+      throw new ProviderError('busy');
+    },
+  });
   assert.equal(failed.failed, 2);
   assert.equal(failed.store.summaries.filter((s) => s.text === 'Old').length, 2);
   await assert.rejects(
-    summarize(changed, config, ok.store, { apiKey: 'k', completeFn: async () => { throw new ProviderError('bad key', true); } }),
+    summarize(changed, config, ok.store, {
+      apiKey: 'k',
+      completeFn: async () => {
+        throw new ProviderError('bad key', true);
+      },
+    }),
     /bad key/,
   );
 });
 
 test('summarize does nothing without a summary provider', async () => {
   const none = resolveConfig({ repositories: ['acme/app'] });
-  const r = await summarize(dataset(), none, emptyStore(), { apiKey: '', completeFn: async () => { throw new Error('should not run'); } });
+  const r = await summarize(dataset(), none, emptyStore(), {
+    apiKey: '',
+    completeFn: async () => {
+      throw new Error('should not run');
+    },
+  });
   assert.equal(r.generated, 0);
 });
 
-function capture(body: unknown, status = 200): { fetch: typeof fetch; seen: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> } {
+function capture(
+  body: unknown,
+  status = 200,
+): {
+  fetch: typeof fetch;
+  seen: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }>;
+} {
   const seen: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = [];
   const responses = Array.isArray(body) ? [...body] : [body];
   const fn = (async (url: string, init: RequestInit) => {
-    seen.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(init.body as string) as Record<string, unknown> });
+    seen.push({
+      url,
+      headers: init.headers as Record<string, string>,
+      body: JSON.parse(init.body as string) as Record<string, unknown>,
+    });
     const next = responses.length > 1 ? responses.shift() : responses[0];
     return next instanceof Response ? next : new Response(JSON.stringify(next), { status });
   }) as unknown as typeof fetch;
@@ -93,8 +121,20 @@ function capture(body: unknown, status = 200): { fetch: typeof fetch; seen: Arra
 const base = { apiKey: 'secret', system: 'sys', prompt: 'items', sleep: async () => {} };
 
 test('anthropic provider sends a Messages request and reads text blocks', async () => {
-  const { fetch, seen } = capture({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'Shipped dark mode.' }] });
-  const text = await complete({ ...base, provider: 'anthropic', model: 'claude-opus-5-5', baseUrl: 'https://api.anthropic.com', fetch });
+  const { fetch, seen } = capture({
+    stop_reason: 'end_turn',
+    content: [
+      { type: 'thinking', thinking: '' },
+      { type: 'text', text: 'Shipped dark mode.' },
+    ],
+  });
+  const text = await complete({
+    ...base,
+    provider: 'anthropic',
+    model: 'claude-opus-5-5',
+    baseUrl: 'https://api.anthropic.com',
+    fetch,
+  });
   assert.equal(text, 'Shipped dark mode.');
   assert.equal(seen[0]?.url, 'https://api.anthropic.com/v1/messages');
   assert.equal(seen[0]?.headers['x-api-key'], 'secret');
@@ -105,7 +145,10 @@ test('anthropic provider sends a Messages request and reads text blocks', async 
 
 test('anthropic provider reports refusals and retries rate limits', async () => {
   const refused = capture({ stop_reason: 'refusal', content: [] });
-  await assert.rejects(complete({ ...base, provider: 'anthropic', model: 'claude-haiku-5-5', baseUrl: 'x', fetch: refused.fetch }), /declined/);
+  await assert.rejects(
+    complete({ ...base, provider: 'anthropic', model: 'claude-haiku-5-5', baseUrl: 'x', fetch: refused.fetch }),
+    /declined/,
+  );
   assert.equal(refused.seen[0]?.body.fallbacks, undefined);
 
   const busy = capture([new Response('slow down', { status: 429 }), { content: [{ type: 'text', text: 'ok' }] }]);
@@ -115,9 +158,15 @@ test('anthropic provider reports refusals and retries rate limits', async () => 
 
 test('openai-compatible provider uses chat completions and flags bad keys as fatal', async () => {
   const { fetch, seen } = capture({ choices: [{ message: { content: ' Done. ' } }] });
-  assert.equal(await complete({ ...base, provider: 'openai', model: 'local', baseUrl: 'http://localhost:11434/v1', fetch }), 'Done.');
+  assert.equal(
+    await complete({ ...base, provider: 'openai', model: 'local', baseUrl: 'http://localhost:11434/v1', fetch }),
+    'Done.',
+  );
   assert.equal(seen[0]?.url, 'http://localhost:11434/v1/chat/completions');
   assert.equal(seen[0]?.headers.authorization, 'Bearer secret');
   const denied = capture(new Response('nope', { status: 401 }));
-  await assert.rejects(complete({ ...base, provider: 'openai', model: 'm', baseUrl: 'x', fetch: denied.fetch }), (e: unknown) => e instanceof ProviderError && e.fatal);
+  await assert.rejects(
+    complete({ ...base, provider: 'openai', model: 'm', baseUrl: 'x', fetch: denied.fetch }),
+    (e: unknown) => e instanceof ProviderError && e.fatal,
+  );
 });
