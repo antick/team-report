@@ -29,7 +29,7 @@ body:
     id: version
     attributes:
       label: team-report version
-      placeholder: "0.1.1"
+      placeholder: "0.1.2"
     validations:
       required: true
   - type: input
