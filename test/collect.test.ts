@@ -113,7 +113,7 @@ test('client fails fast on a bad token and on GraphQL errors', async () => {
 test('client gives up after maxRetries', async () => {
   const { fetch } = scriptedFetch([jsonResponse({}, 502), jsonResponse({}, 502), jsonResponse({}, 502)]);
   const client = createClient({ token: 't', fetch, sleep, maxRetries: 2 });
-  await assert.rejects(client.query('{ x }'), (e: unknown) => e instanceof GitHubError && e.retryable);
+  await assert.rejects(client.query('{ x }'), (e: unknown) => e instanceof GitHubError && e.tooHeavy);
 });
 
 function rawPr(number: number, mergedAt: string, extra: Partial<RawPullRequest> = {}): RawPullRequest {
@@ -236,6 +236,35 @@ test('merged PRs: halves the page size after repeated server errors', async () =
   });
   await collectMergedPrs(client, 'acme/app', 0, 1, { pageSize: 50, log: () => {} });
   assert.deepEqual(sizes, [50, 25, 12]);
+});
+
+test('merged PRs: asks for smaller pages when GitHub reports a heavy query in the body', async () => {
+  const pullRequests = { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } };
+  const sizesFor = async (error: { type?: string; message: string }) => {
+    const sizes: number[] = [];
+    const fetch: FetchLike = async (_url, init) => {
+      const { first } = JSON.parse(init.body).variables;
+      sizes.push(first);
+      // Partial data comes with the error, and must not be taken as the whole page.
+      return jsonResponse({ data: { repository: { pullRequests } }, ...(first > 20 ? { errors: [error] } : {}) });
+    };
+    const client = createClient({ token: 't', fetch, sleep, maxRetries: 1 });
+    await collectMergedPrs(client, 'acme/app', 0, 1, { pageSize: 50, log: () => {} });
+    return sizes;
+  };
+  const limit = { type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Too much.' };
+  assert.deepEqual(await sizesFor(limit), [50, 25, 12], 'at once');
+  assert.deepEqual(await sizesFor({ message: 'Resource limits for this query exceeded.' }), [50, 25, 12]);
+  const failed = { message: 'Something went wrong while executing your query. This may be the result of a timeout.' };
+  assert.deepEqual(await sizesFor(failed), [50, 50, 25, 25, 12], 'after a retry');
+});
+
+test('client does not return partial data from an overloaded query', async () => {
+  const { fetch } = scriptedFetch([
+    jsonResponse({ data: { a: null }, errors: [{ type: 'RESOURCE_LIMITS_EXCEEDED', message: 'Too much.' }] }),
+  ]);
+  const client = createClient({ token: 't', fetch, sleep });
+  await assert.rejects(client.query('{ a }', {}, { partial: true }), /Too much/);
 });
 
 test('missing repositories produce a clear error', async () => {

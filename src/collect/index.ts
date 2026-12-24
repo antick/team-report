@@ -96,8 +96,8 @@ export function windowStart(now: number, timezone: string, windowMonths: number)
 }
 
 /**
- * Run `fetchPage` with a page size that halves after repeated server errors
- * (GitHub answers heavy GraphQL pages with 502s).
+ * Run `fetchPage` with a page size that halves when GitHub cannot answer it:
+ * after repeated server errors or timeouts, or at once when it exceeds a resource limit.
  */
 async function withAdaptivePageSize<T>(
   size: { value: number },
@@ -108,9 +108,9 @@ async function withAdaptivePageSize<T>(
     try {
       return await fetchPage(size.value);
     } catch (err) {
-      if (err instanceof GitHubError && err.retryable && err.status !== null && err.status >= 500 && size.value > 5) {
+      if (err instanceof GitHubError && err.tooHeavy && size.value > 5) {
         size.value = Math.max(5, Math.floor(size.value / 2));
-        log(`Reducing page size to ${size.value} after repeated server errors.`);
+        log(`Reducing page size to ${size.value} because GitHub could not answer the larger page.`);
         continue;
       }
       throw err;

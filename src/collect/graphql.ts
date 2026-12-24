@@ -25,11 +25,12 @@ export interface ClientOptions {
 export class GitHubError extends Error {
   override name = 'GitHubError';
   readonly status: number | null;
-  readonly retryable: boolean;
-  constructor(message: string, status: number | null = null, retryable = false) {
+  /** GitHub may answer the same query with a smaller page. */
+  readonly tooHeavy: boolean;
+  constructor(message: string, status: number | null = null, tooHeavy = false) {
     super(message);
     this.status = status;
-    this.retryable = retryable;
+    this.tooHeavy = tooHeavy;
   }
 }
 
@@ -37,6 +38,10 @@ export interface GraphQLClient {
   /** With `partial`, returns the data GitHub could resolve even when some fields failed. */
   query<T>(query: string, variables?: Record<string, unknown>, opts?: { partial?: boolean }): Promise<T>;
 }
+
+// GitHub reports an overloaded query in the body, often with a 200 status and partial data.
+const RESOURCE_LIMIT = /resource limits?\b.*exceeded|exceeded.*\bresource limits?\b/i;
+const EXECUTION_FAILED = /something went wrong while executing your query|couldn't respond to your request in time/i;
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -106,7 +111,7 @@ export function createClient(opts: ClientOptions): GraphQLClient {
           });
           text = await res.text();
         } catch (err) {
-          lastError = new GitHubError(`Network error: ${(err as Error).message}`, null, true);
+          lastError = new GitHubError(`Network error: ${(err as Error).message}`);
           await sleep(backoff(attempt));
           continue;
         }
@@ -126,7 +131,7 @@ export function createClient(opts: ClientOptions): GraphQLClient {
           }
           const ms = rateLimitWait(res);
           log(`Rate limited by GitHub; retrying in ${Math.ceil(ms / 1000)}s.`);
-          lastError = new GitHubError('Rate limited', res.status, true);
+          lastError = new GitHubError('Rate limited', res.status);
           await sleep(ms);
           continue;
         }
@@ -150,12 +155,21 @@ export function createClient(opts: ClientOptions): GraphQLClient {
           if (body.errors.some((e) => e.type === 'RATE_LIMITED')) {
             const ms = rateLimitWait(res);
             log(`GraphQL rate limit reached; retrying in ${Math.ceil(ms / 1000)}s.`);
-            lastError = new GitHubError('Rate limited', 200, true);
+            lastError = new GitHubError('Rate limited', 200);
             await sleep(ms);
             continue;
           }
-          if (partial && body.data) return body.data;
           const messages = body.errors.map((e) => e.message).join('; ');
+          // Checked before returning partial data, which would be missing items without saying so.
+          if (body.errors.some((e) => e.type === 'RESOURCE_LIMITS_EXCEEDED') || RESOURCE_LIMIT.test(messages))
+            throw new GitHubError(`GitHub GraphQL error: ${messages}`, res.status, true);
+          if (EXECUTION_FAILED.test(messages)) {
+            lastError = new GitHubError(`GitHub GraphQL error: ${messages}`, res.status, true);
+            log(`GitHub could not finish the query; retrying (${attempt + 1}/${maxRetries}).`);
+            await sleep(backoff(attempt));
+            continue;
+          }
+          if (partial && body.data) return body.data;
           throw new GitHubError(`GitHub GraphQL error: ${messages}`, 200);
         }
         if (body.data === undefined) throw new GitHubError('GitHub returned no data', res.status);

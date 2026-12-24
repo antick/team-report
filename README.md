@@ -292,7 +292,7 @@ collect ─▶ .team-report/dataset.json ─▶ analyze(dataset, range) ─▶ P
 build ─▶ site/data.json ◀─┘──── dashboard ───┘
 ```
 
-- **collect** (`src/collect/`) pages through each repository's merged PRs and issues, newest update first, and stops at the start of the window. Because it doesn't use the search API, it isn't capped at 1,000 results. It waits out primary and secondary rate limits, retries server errors with backoff, and halves the page size when GitHub times out on large pages.
+- **collect** (`src/collect/`) pages through each repository's merged PRs and issues, newest update first, and stops at the start of the window. Because it doesn't use the search API, it isn't capped at 1,000 results. It waits out primary and secondary rate limits, retries server errors with backoff, and halves the page size when GitHub times out or reports that a page needs too many resources.
 - **analyze** (`src/analyze/`) is a pure function that holds every counting rule. The CLI's `report` command and the dashboard both run the same code.
 - **build** (`src/build/`) writes `data.json`, applying `hideTitles`, next to the prebuilt dashboard assets.
 - **site** (`src/site/`) is a small TypeScript app bundled with esbuild. Its charts are hand-written SVG, with no chart library.
