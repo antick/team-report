@@ -3,7 +3,8 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # /examples holds the Pages workflow that people copy.
+    directories: ["/", "/examples"]
     schedule:
       interval: weekly
     cooldown:
