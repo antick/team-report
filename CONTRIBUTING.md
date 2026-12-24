@@ -31,13 +31,14 @@ src/
   build/              writes data.json and the site assets
   site/               the dashboard (bundled with esbuild)
   demo.ts             made-up demo data
+docs/                 configuration and metric reference
 test/                 node:test suites and fixtures (test/helpers.ts)
 examples/             example config and GitHub Pages workflow
 ```
 
 ## Making changes
 
-- **Counting rules** live in `src/analyze/`. Every rule needs a test in `test/report.test.ts` or `test/rules.test.ts`. Build fixtures with the helpers in `test/helpers.ts`. If you change what a number means, update the "How each metric is calculated" table in the README and the "Reading the numbers" section in `src/site/index.html`.
+- **Counting rules** live in `src/analyze/`. Every rule needs a test in `test/report.test.ts` or `test/rules.test.ts`. Build fixtures with the helpers in `test/helpers.ts`. If you change what a number means, update the table in `docs/metrics.md` and the "Reading the numbers" section in `src/site/index.html`.
 - **GitHub queries** live in `src/collect/queries.ts`. The tests use a fake client, so they never call GitHub. Check new fields against the [GraphQL reference](https://docs.github.com/en/graphql/reference).
 - **Dashboard** changes should work at phone width (390px) and in both themes. Keep charts usable without colour: each one has a legend or direct labels, a tooltip and a table view.
 - **Dependencies:** the CLI has no runtime dependencies, and we'd like to keep it that way. Pin exact versions for dev dependencies.

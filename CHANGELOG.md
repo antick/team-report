@@ -4,7 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-10
+## [0.1.1] - 2026-12-24
+
+### Changed
+
+- Shorter README. The full settings and metric definitions are now in `docs/`.
+
+## [0.1.0] - 2026-12-24
 
 ### Added
 
@@ -19,5 +25,6 @@ All notable changes to this project are documented here. The format follows [Kee
 - `serve` and `demo` open the dashboard in the browser. Pass `--no-open` to turn this off.
 - `build`, `serve`, `report`, `init` and `demo` commands, an example config and a GitHub Pages workflow.
 
-[Unreleased]: https://github.com/antick/team-report/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/antick/team-report/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/antick/team-report/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/antick/team-report/releases/tag/v0.1.0
