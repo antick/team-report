@@ -12,6 +12,6 @@ export default {
     { login: 'hubot', name: 'Hubot Smith' },
   ],
   timezone: 'America/New_York',
-  releaseBranches: ['main', 'your-org/api:production'],
+  releaseBranches: ['your-org/api:production'],
   hideTitles: true,
 };

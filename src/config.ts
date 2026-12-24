@@ -176,11 +176,15 @@ function positiveInt(v: unknown, field: string, fallback: number, max = 1000): n
   return v;
 }
 
+const MEMBER_KEYS: Record<string, Kind> = { login: 'string', name: 'string' };
+const PR_TYPE_KEYS: Record<string, Kind> = { type: 'string', prefixes: 'other' };
+
 function normalizeMembers(v: TeamReportConfig['members']): Record<string, string> {
   const out: Record<string, string> = {};
   if (v === undefined) return out;
   if (Array.isArray(v)) {
-    for (const m of v) {
+    for (const [i, m] of v.entries()) {
+      if (isObject(m)) checkKeys(m, MEMBER_KEYS, `members[${i}].`);
       if (!isObject(m) || typeof m.login !== 'string' || !m.login) fail('"members" entries need a "login" string');
       out[m.login.toLowerCase()] = typeof m.name === 'string' && m.name ? m.name : m.login;
     }
@@ -197,7 +201,8 @@ function normalizeMembers(v: TeamReportConfig['members']): Record<string, string
 function normalizePrTypes(v: TeamReportConfig['prTypes']): PrTypeRule[] {
   if (v === undefined) return DEFAULT_PR_TYPES.map((r) => ({ ...r, prefixes: [...r.prefixes] }));
   if (!Array.isArray(v) || v.length === 0) fail('"prTypes" must be a non-empty array');
-  return v.map((entry) => {
+  return v.map((entry, i) => {
+    if (isObject(entry)) checkKeys(entry, PR_TYPE_KEYS, `prTypes[${i}].`);
     if (typeof entry === 'string' && entry.trim()) {
       return { type: entry.trim(), prefixes: [entry.trim().toLowerCase()] };
     }

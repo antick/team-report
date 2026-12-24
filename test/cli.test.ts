@@ -9,7 +9,7 @@ import { analyze } from '../src/analyze/report.ts';
 import { SITE_ASSETS } from '../src/build/index.ts';
 import { main } from '../src/cli.ts';
 import { collectionKey } from '../src/collect/index.ts';
-import { loadConfig } from '../src/config.ts';
+import { loadConfig, resolveConfig } from '../src/config.ts';
 import { demoConfig, demoDataset } from '../src/demo.ts';
 import { openCommand } from '../src/open.ts';
 
@@ -56,6 +56,7 @@ test('init writes a starter config once', async () => {
   assert.equal(await main(['init'], dir), 0);
   const cfg = JSON.parse(await readFile(join(dir, 'team-report.config.json'), 'utf8'));
   assert.deepEqual(cfg.repositories, ['your-org/your-repo']);
+  assert.deepEqual(resolveConfig(cfg).analysis.releaseBranches, [], 'work merged into main counts by default');
   await assert.rejects(main(['init'], dir), /already exists/);
 });
 
@@ -209,6 +210,29 @@ test('a rejected AI key still builds the report, and a changed config collects a
     delete process.env.TR_TEST_AI_KEY;
     server.close();
   }
+});
+
+test('report warns only when the range goes outside the data', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  await writeFile(join(dir, 'team-report.config.json'), JSON.stringify({ repositories: ['a/b'] }));
+  await mkdir(join(dir, '.team-report'));
+  const dataset = {
+    ...demoDataset(Date.parse('2026-06-15T12:00:00Z')),
+    collectedWith: collectionKey(await loadConfig(dir)),
+  };
+  await writeFile(join(dir, '.team-report', 'dataset.json'), JSON.stringify(dataset));
+  const warningFor = async (from: string, to: string) => {
+    let text = '';
+    const stderr = mock.method(process.stderr, 'write', (t: string) => {
+      text += t;
+      return true;
+    });
+    await main(['report', '--from', from, '--to', to], dir, () => {}).finally(() => stderr.mock.restore());
+    return text;
+  };
+  assert.equal(await warningFor('2026-06-01', '2026-06-15'), '');
+  assert.match(await warningFor('2026-06-15', '2026-06-21'), /covers 2025-06-14 to 2026-06-15/);
+  assert.match(await warningFor('2025-01-01', '2025-12-31'), /Days outside the data count as zero/);
 });
 
 test('demo data is deterministic and exercises every rule', () => {

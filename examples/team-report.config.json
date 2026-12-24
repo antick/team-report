@@ -9,7 +9,7 @@
   "bots": ["release-robot"],
   "timezone": "Europe/Berlin",
   "weekStartsOn": "monday",
-  "releaseBranches": ["main"],
+  "releaseBranches": ["production"],
   "prTypes": [
     { "type": "feat", "prefixes": ["feature"] },
     { "type": "fix", "prefixes": ["bugfix", "hotfix"] },

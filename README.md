@@ -61,7 +61,7 @@ Edit `team-report.config.json`. Set at least:
 - `repositories` (or `org`): what to report on.
 - `members`: GitHub login → display name for each person on the team.
 - `timezone`: your team's time zone, such as `"Europe/Berlin"`.
-- `releaseBranches`: base branches that only receive promotions, such as `["main"]`. Leave it empty if every PR is new work.
+- `releaseBranches`: base branches that only receive promotions, such as `["production"]`. Leave it empty if your team merges its work straight into `main`.
 
 All keys are listed in [Configuration](#configuration).
 
@@ -153,7 +153,7 @@ team-report looks for `team-report.config.json`, `.mjs`, `.js` or `.ts` in the c
     "hubot": "Hubot Smith"
   },
   "timezone": "Europe/Berlin",
-  "releaseBranches": ["main"],
+  "releaseBranches": ["production"],
   "windowMonths": 12,
   "hideTitles": false,
   "summary": { "provider": "anthropic" }
@@ -164,27 +164,27 @@ Unknown or misspelled settings stop with an error, so a typo can't silently turn
 
 A complete example is in [`examples/team-report.config.json`](examples/team-report.config.json).
 
-| Key               | Default                                                                 | Description                                                                                                                                                                |
-| ----------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`           | `"Team report"`                                                         | Page heading and browser title.                                                                                                                                            |
-| `repositories`    | `[]`                                                                    | Repositories as `"owner/name"`. You need this list, `org`, or both.                                                                                                        |
-| `org`             | –                                                                       | A GitHub organization or user. All repositories it owns are included.                                                                                                      |
-| `exclude`         | `[]`                                                                    | Repositories to skip, as `"owner/name"`.                                                                                                                                   |
-| `includeArchived` | `false`                                                                 | Include archived repositories when using `org`.                                                                                                                            |
-| `includeForks`    | `false`                                                                 | Include forks when using `org`.                                                                                                                                            |
-| `members`         | `{}`                                                                    | Display names keyed by GitHub login, or a list of `{ "login", "name" }`. Members always get a row, even with no activity. Unknown authors still appear, under their login. |
-| `bots`            | `[]`                                                                    | Extra logins to treat as bots, such as a shared CI account. Accounts GitHub marks as bots, and logins ending in `[bot]`, are detected automatically.                       |
-| `timezone`        | `"UTC"`                                                                 | IANA time zone, such as `"America/New_York"`. Used for every period boundary, day count and label.                                                                         |
-| `weekStartsOn`    | `"monday"`                                                              | `"monday"`, `"sunday"`, `"saturday"` or `0`–`6`. Used by "This week", "Last week" and the weekly summaries.                                                                |
-| `releaseBranches` | `[]`                                                                    | Base branches that mark a PR as a promotion, such as `"main"`. Use `"owner/name:branch"` to limit an entry to one repository. Leave this empty if every PR is new work.    |
-| `prTypes`         | feat, fix, update, refactor, perf, chore, docs, test, ci, style, revert | PR types, read from title prefixes. Each entry is a string, such as `"fix"`, or `{ "type": "fix", "prefixes": ["bugfix", "hotfix"] }`. Matching ignores case.              |
-| `windowMonths`    | `12`                                                                    | How many months back `collect` fetches.                                                                                                                                    |
-| `hideTitles`      | `false`                                                                 | Publish counts only. See [Privacy and security](#privacy-and-security).                                                                                                    |
-| `dataDir`         | `".team-report"`                                                        | Where collected data and summaries are stored.                                                                                                                             |
-| `outDir`          | `"site"`                                                                | Where `build` writes the dashboard.                                                                                                                                        |
-| `github.tokenEnv` | `"GITHUB_TOKEN"`                                                        | Environment variable that holds the GitHub token.                                                                                                                          |
-| `github.apiUrl`   | `"https://api.github.com/graphql"`                                      | GraphQL endpoint. Change it for GitHub Enterprise Server, for example `https://github.example.com/api/graphql`.                                                            |
-| `summary`         | –                                                                       | Optional. See [Written summaries](#written-summaries).                                                                                                                     |
+| Key               | Default                                                                 | Description                                                                                                                                                                               |
+| ----------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`           | `"Team report"`                                                         | Page heading and browser title.                                                                                                                                                           |
+| `repositories`    | `[]`                                                                    | Repositories as `"owner/name"`. You need this list, `org`, or both.                                                                                                                       |
+| `org`             | –                                                                       | A GitHub organization or user. All repositories it owns are included.                                                                                                                     |
+| `exclude`         | `[]`                                                                    | Repositories to skip, as `"owner/name"`.                                                                                                                                                  |
+| `includeArchived` | `false`                                                                 | Include archived repositories when using `org`.                                                                                                                                           |
+| `includeForks`    | `false`                                                                 | Include forks when using `org`.                                                                                                                                                           |
+| `members`         | `{}`                                                                    | Display names keyed by GitHub login, or a list of `{ "login", "name" }`. Members always get a row, even with no activity. Unknown authors still appear, under their login.                |
+| `bots`            | `[]`                                                                    | Extra logins to treat as bots, such as a shared CI account. Accounts GitHub marks as bots, and logins ending in `[bot]`, are detected automatically.                                      |
+| `timezone`        | `"UTC"`                                                                 | IANA time zone, such as `"America/New_York"`. Used for every period boundary, day count and label.                                                                                        |
+| `weekStartsOn`    | `"monday"`                                                              | `"monday"`, `"sunday"`, `"saturday"` or `0`–`6`. Used by "This week", "Last week" and the weekly summaries.                                                                               |
+| `releaseBranches` | `[]`                                                                    | Base branches that mark a PR as a promotion, such as `"production"`. Use `"owner/name:branch"` to limit an entry to one repository. Leave this empty if work merges straight into `main`. |
+| `prTypes`         | feat, fix, update, refactor, perf, chore, docs, test, ci, style, revert | PR types, read from title prefixes. Each entry is a string, such as `"fix"`, or `{ "type": "fix", "prefixes": ["bugfix", "hotfix"] }`. Matching ignores case.                             |
+| `windowMonths`    | `12`                                                                    | How many months back `collect` fetches.                                                                                                                                                   |
+| `hideTitles`      | `false`                                                                 | Publish counts only. See [Privacy and security](#privacy-and-security).                                                                                                                   |
+| `dataDir`         | `".team-report"`                                                        | Where collected data and summaries are stored.                                                                                                                                            |
+| `outDir`          | `"site"`                                                                | Where `build` writes the dashboard.                                                                                                                                                       |
+| `github.tokenEnv` | `"GITHUB_TOKEN"`                                                        | Environment variable that holds the GitHub token.                                                                                                                                         |
+| `github.apiUrl`   | `"https://api.github.com/graphql"`                                      | GraphQL endpoint. Change it for GitHub Enterprise Server, for example `https://github.example.com/api/graphql`.                                                                           |
+| `summary`         | –                                                                       | Optional. See [Written summaries](#written-summaries).                                                                                                                                    |
 
 ## Deploy to GitHub Pages
 

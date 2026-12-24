@@ -14,7 +14,7 @@ import { demoConfig, demoDataset, demoSummaries } from './demo.ts';
 import { openBrowser } from './open.ts';
 import { serve } from './serve.ts';
 import { emptyStore, summarize } from './summarize/index.ts';
-import { isPreset, isValidDate, resolvePreset } from './time.ts';
+import { isPreset, isValidDate, localDate, resolvePreset } from './time.ts';
 import type { Dataset, DateRange, SummaryStore } from './types.ts';
 import { DATASET_SCHEMA_VERSION } from './types.ts';
 
@@ -86,6 +86,16 @@ async function readDataset(path: string): Promise<Dataset> {
 function warnIfOutdated(dataset: Dataset, config: ResolvedConfig): void {
   if (dataset.collectedWith !== collectionKey(config))
     log('Warning: the data was collected with other repositories or another time window. Run "team-report collect".');
+}
+
+/** Without this, days outside the data would look like days without work. */
+function warnIfNotCovered(dataset: Dataset, range: DateRange, timezone: string): void {
+  const first = localDate(dataset.window.since, timezone);
+  const last = localDate(dataset.generatedAt, timezone);
+  if (range.from < first || range.to > last)
+    log(
+      `Warning: the data covers ${first} to ${last}, but the report covers ${range.from} to ${range.to}. Days outside the data count as zero.`,
+    );
 }
 
 async function readSummaries(path: string): Promise<SummaryStore> {
@@ -170,7 +180,7 @@ const STARTER = {
   repositories: ['your-org/your-repo'],
   members: { 'github-login': 'Display Name' },
   timezone: 'UTC',
-  releaseBranches: ['main'],
+  releaseBranches: [],
   windowMonths: 12,
   hideTitles: false,
 };
@@ -240,7 +250,8 @@ export async function main(
       const target = resolve(cwd, values.config ?? 'team-report.config.json');
       if (existsSync(target)) throw new UsageError(`${target} already exists.`);
       await writeJson(target, STARTER);
-      log(`Wrote ${target}. Edit the repositories and members, then run "team-report collect".`);
+      log(`Wrote ${target}. Edit the repositories and members, then run "team-report".`);
+      log('If a branch only receives releases, such as "production", add it to "releaseBranches".');
       return 0;
     }
     case 'collect': {
@@ -295,7 +306,9 @@ export async function main(
       const config = await loadConfig(cwd, values.config);
       const dataset = await readDataset(paths(config, cwd).dataset);
       warnIfOutdated(dataset, config);
-      const report = analyze(dataset, parseRange(values, config), withCurrentNames(config.analysis, dataset.renamed));
+      const range = parseRange(values, config);
+      warnIfNotCovered(dataset, range, config.analysis.timezone);
+      const report = analyze(dataset, range, withCurrentNames(config.analysis, dataset.renamed));
       print(`${JSON.stringify(report, null, 2)}\n`);
       return 0;
     }

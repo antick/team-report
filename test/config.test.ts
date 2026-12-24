@@ -70,6 +70,8 @@ test('misspelled settings and wrong types are rejected', () => {
     [{ hideTitles: 'false' }, /"hideTitles" must be true or false/],
     [{ dataDir: 5 }, /"dataDir" must be a string/],
     [{ summary: { provider: 'anthropic', baseUrl: 5 } }, /"summary\.baseUrl" must be a string/],
+    [{ prTypes: [{ type: 'fix', prefix: ['bug'] }] }, /Did you mean "prTypes\[0\]\.prefixes"/],
+    [{ members: [{ login: 'a', nmae: 'Ada' }] }, /Did you mean "members\[0\]\.name"/],
     [{ github: 'x' }, /"github" must be an object/],
     [{ exclude: ['old-prototype'] }, /"exclude" must look like/],
   ];
