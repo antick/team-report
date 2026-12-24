@@ -49,6 +49,7 @@ test('resolveConfig rejects invalid input with a clear message', () => {
     [{ repositories: ['a/b'], summary: { provider: 'other' } }, /provider/],
     [{ repositories: ['a/b'], summary: { provider: 'openai' } }, /model/],
     [{ repositories: ['a/b'], members: { ada: 3 } }, /members/],
+    [{ repositories: ['a/b'], releaseBranches: '' }, /releaseBranches/],
     [[], /object/],
   ];
   for (const [input, message] of bad) {

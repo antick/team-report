@@ -13,7 +13,7 @@ _The demo dashboard, built from made-up data with `npx team-report demo`._
 - **Any period.** Pick this week, last week, this month, last month or this quarter, or choose your own dates. Every chart, card and table recalculates in the browser, and the URL keeps the selected range, so you can share the exact view.
 - **Fair counting.** Bots, release promotions and self-reviews are excluded and shown separately. Tickets are counted once per person and once for the team.
 - **Written summaries (optional).** At refresh time, an LLM you configure with your own API key writes a short note for each week and month. The dashboard works fully without it.
-- **Readable by everyone.** Light and dark mode, phone layouts, keyboard-reachable charts with tooltips, legends, textures and table views.
+- **Readable by everyone.** Light and dark mode, phone layouts, charts you can move through with the arrow keys, tooltips, legends, textures and table views.
 - **Private by choice.** One setting removes titles from the published data, so only counts are shown.
 
 ## Contents
@@ -195,7 +195,7 @@ The dashboard is a static folder, so any static host works. GitHub Pages with a 
 5. Optional: add `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` for written summaries.
 6. Run the workflow from the **Actions** tab, or wait for the daily schedule.
 
-The workflow collects the data, builds the site and deploys it. It caches `.team-report/` between runs, so written summaries for unchanged periods are reused rather than generated again. All actions are pinned to commit SHAs.
+The workflow collects the data, builds the site and deploys it. It caches `.team-report/summaries.json` between runs, so written summaries for unchanged periods are reused rather than generated again. All actions are pinned to commit SHAs.
 
 > **Who can see it?**
 >
@@ -229,7 +229,7 @@ When `summary` is set and its API key is available, `collect` (or `summarize`) a
 | `instructions`     | –                                       | Extra guidance added to the prompt.                                                             |
 
 - **Cached by input.** Each summary is stored with a hash of its input. A period is sent again only when its PRs or issues change, so finished weeks cost nothing on later runs.
-- **Failures don't break the build.** If a call fails, the previous summary is kept and the run continues. A rejected API key stops summarising, but `collect` still succeeds and the dashboard is still built.
+- **Failures don't break the build.** If a call fails, the previous summary is kept, labelled with the days it covers, and the run continues. A rejected API key stops summarising, but `collect` still succeeds and the dashboard is still built.
 - **Clearly labelled.** On the dashboard, a summary appears above the charts when the selected range is a calendar week or month, labelled as AI-written. Other ranges, including custom ones, show the grouped list of closed work only.
 - **Never with hidden titles.** With `hideTitles` on, summaries are not generated or published.
 
@@ -272,7 +272,7 @@ Use the dashboard to see what the team shipped and to start conversations, not t
 
 - **Read-only.** team-report only sends GraphQL queries. It never writes to GitHub.
 - **Tokens stay in the environment.** Tokens and API keys are read from environment variables or the Actions secret store. They're never written to `dataset.json`, `data.json` or logs.
-- **`hideTitles: true`** removes PR and issue titles, branch names and summaries from the published `data.json`, not just from the page. PR titles are reduced to their type prefix and `#123` references, so every count stays the same. The local `.team-report/dataset.json` still holds the full data, so don't publish that folder.
+- **`hideTitles: true`** removes PR and issue titles, branch names (except your configured release branches) and summaries from the published `data.json`, not just from the page. PR titles are reduced to their type prefix and `#123` references, so every count stays the same. The local `.team-report/dataset.json` still holds the full data, so don't publish, commit or cache that file. Anyone who can open a pull request can read a repository's Actions caches.
 - **Page rendering.** All data is inserted as text, never as HTML, so a malicious PR title can't inject scripts.
 - **Summaries send titles to your LLM provider.** Only enable them if that's acceptable for your repositories.
 

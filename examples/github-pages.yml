@@ -37,9 +37,11 @@ jobs:
           node-version: 26
 
       # Keeps generated summaries between runs so unchanged periods are not re-sent to the LLM.
+      # Cache only this file: people who can open a pull request can read caches, and
+      # dataset.json holds every title even when "hideTitles" is on.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .team-report
+          path: .team-report/summaries.json
           key: team-report-${{ github.run_id }}
           restore-keys: team-report-
 

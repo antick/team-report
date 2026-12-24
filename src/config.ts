@@ -178,8 +178,10 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
     weekStartsOn = positiveInt(c.weekStartsOn, 'weekStartsOn', 1, 6);
   }
 
-  const releaseBranches =
-    typeof c.releaseBranches === 'string' ? [c.releaseBranches] : stringArray(c.releaseBranches, 'releaseBranches');
+  const releaseBranches = stringArray(
+    typeof c.releaseBranches === 'string' ? [c.releaseBranches] : c.releaseBranches,
+    'releaseBranches',
+  );
 
   let summary: ResolvedConfig['summary'] = null;
   if (c.summary) {

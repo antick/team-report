@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prType, TITLE_REF, UNTAGGED } from '../analyze/rules.ts';
+import { isPromotion, prType, TITLE_REF, UNTAGGED } from '../analyze/rules.ts';
 import type { ResolvedConfig } from '../config.ts';
-import type { Dataset, PrTypeRule, PullRequestRecord, SiteData, SummaryStore } from '../types.ts';
+import type { AnalysisOptions, Dataset, PrTypeRule, PullRequestRecord, SiteData, SummaryStore } from '../types.ts';
 import { DATASET_SCHEMA_VERSION } from '../types.ts';
 
 export const SITE_ASSETS = ['index.html', 'app.js', 'styles.css'] as const;
@@ -25,10 +25,12 @@ export function redactPrTitle(title: string, rules: PrTypeRule[]): string {
   return [type === UNTAGGED ? '' : `[${type}]`, ...refs].join(' ').trim();
 }
 
-function redactPr(pr: PullRequestRecord, rules: PrTypeRule[]): PullRequestRecord {
+function redactPr(pr: PullRequestRecord, options: AnalysisOptions): PullRequestRecord {
   return {
     ...pr,
-    title: redactPrTitle(pr.title, rules),
+    title: redactPrTitle(pr.title, options.prTypes),
+    // Release branches are already in the published settings, and are needed to spot promotions.
+    baseRef: isPromotion(pr, options) ? pr.baseRef : '',
     headRef: '',
     closingIssues: pr.closingIssues.map((i) => ({ ...i, title: '' })),
   };
@@ -45,7 +47,7 @@ export function toSiteData(dataset: Dataset, summaries: SummaryStore | null, con
     repositories: dataset.repositories,
     hideTitles: hide,
     options: config.analysis,
-    pullRequests: hide ? dataset.pullRequests.map((pr) => redactPr(pr, config.analysis.prTypes)) : dataset.pullRequests,
+    pullRequests: hide ? dataset.pullRequests.map((pr) => redactPr(pr, config.analysis)) : dataset.pullRequests,
     issues: hide ? dataset.issues.map((i) => ({ ...i, title: '' })) : dataset.issues,
     referencedPrs: dataset.referencedPrs ?? [],
     webUrl: config.github.webUrl,

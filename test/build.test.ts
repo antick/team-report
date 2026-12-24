@@ -18,6 +18,8 @@ const dataset: Dataset = {
   pullRequests: [
     pr({
       title: 'fix(billing): refund Acme Corp invoice #12',
+      baseRef: 'feature/secret-merger',
+      headRef: 'secret-merger-part-2',
       closingIssues: [{ repo: 'acme/app', number: 13, url: 'u', title: 'Secret customer' }],
     }),
   ],
@@ -57,7 +59,7 @@ test('hideTitles removes titles and summaries but keeps every count the same', (
   const hidden = toSiteData(dataset, summaries, resolveConfig({ repositories: ['acme/app'], hideTitles: true }));
   const json = JSON.stringify(hidden);
   assert.equal(json.includes('Acme'), false);
-  assert.equal(json.includes('Secret'), false);
+  assert.equal(/secret/i.test(json), false, 'no titles or branch names');
   assert.equal(hidden.summaries.length, 0);
   assert.equal(visible.summaries.length, 1);
   const range = { from: '2026-03-01', to: '2026-03-31' };
@@ -68,6 +70,13 @@ test('hideTitles removes titles and summaries but keeps every count the same', (
     b.people.map((p) => [p.login, p.tickets, p.typeMix]),
     a.people.map((p) => [p.login, p.tickets, p.typeMix]),
   );
+});
+
+test('hideTitles keeps release branches, so promotions are still recognised', () => {
+  const config = resolveConfig({ repositories: ['acme/app'], releaseBranches: ['main'], hideTitles: true });
+  const hidden = toSiteData({ ...dataset, pullRequests: [pr({ baseRef: 'main' }), pr()] }, null, config);
+  const { totals } = analyze(hidden, { from: '2026-03-01', to: '2026-03-31' }, hidden.options);
+  assert.deepEqual([totals.promotions, totals.mergedPrs], [1, 1]);
 });
 
 test('writeSite copies assets and writes data.json', async () => {
