@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
+import { SITE_ASSETS } from '../src/build/index.ts';
 import { main } from '../src/cli.ts';
 import { demoConfig, demoDataset } from '../src/demo.ts';
 import { openCommand } from '../src/open.ts';
@@ -19,7 +20,7 @@ async function capture(fn: (print: (t: string) => void) => Promise<unknown>): Pr
 }
 
 test('help and version', async () => {
-  assert.match(await capture((p) => main(['--help'], process.cwd(), p)), /Usage: team-report <command>/);
+  assert.match(await capture((p) => main(['--help'], process.cwd(), p)), /Usage: team-report \[command\]/);
   assert.match(await capture((p) => main(['--version'], process.cwd(), p)), /^\d+\.\d+\.\d+/);
 });
 
@@ -95,6 +96,36 @@ test('report prints the analyzer output for a custom range', async () => {
   assert.deepEqual(out.totals, expected.totals);
   assert.ok(out.totals.mergedPrs > 0);
   await assert.rejects(main(['report', '--from', '2026-05-31', '--to', '2026-05-01'], dir), /on or before/);
+});
+
+test('no command shows the demo without a config, and your report with one', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  const out = join(dir, 'out');
+  // The bundled app.js only exists after a build, so use stand-in assets.
+  const assets = await mkdtemp(join(tmpdir(), 'tr-assets-'));
+  for (const f of SITE_ASSETS) await writeFile(join(assets, f), f);
+  const run = () => main(['--no-serve', '--out', out], dir, undefined, assets);
+  const title = async () => JSON.parse(await readFile(join(out, 'data.json'), 'utf8')).title;
+  assert.equal(await run(), 0);
+  assert.equal(await title(), 'Demo team report');
+
+  await writeFile(
+    join(dir, 'team-report.config.json'),
+    JSON.stringify({ title: 'Mine', repositories: ['a/b'], github: { tokenEnv: 'TR_TEST_UNSET_TOKEN' } }),
+  );
+  const saved = process.env.GH_TOKEN;
+  delete process.env.GH_TOKEN;
+  try {
+    await assert.rejects(run(), /Set TR_TEST_UNSET_TOKEN/);
+  } finally {
+    if (saved !== undefined) process.env.GH_TOKEN = saved;
+  }
+
+  await mkdir(join(dir, '.team-report'));
+  await writeFile(join(dir, '.team-report', 'dataset.json'), JSON.stringify(demoDataset(Date.now(), demoConfig())));
+  assert.equal(await run(), 0);
+  assert.equal(await title(), 'Mine');
+  await assert.rejects(main(['--config', 'missing.json'], dir), /Config file not found/);
 });
 
 test('demo data is deterministic and exercises every rule', () => {

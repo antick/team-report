@@ -65,35 +65,23 @@ Edit `team-report.config.json`. Set at least:
 
 All keys are listed in [Configuration](#configuration).
 
-### 3. Fetch the data
+### 3. Open your report
 
 ```sh
-npx team-report collect
+npx team-report
 ```
 
-This reads the last 12 months (`windowMonths`) into `.team-report/dataset.json`. Add `.team-report/` and `site/` to your `.gitignore`.
+The first run fetches the last 12 months (`windowMonths`), builds the dashboard and opens it in your browser at <http://localhost:4173>. Press Ctrl+C to stop the server. Later runs reuse the fetched data, so they open right away.
 
-### 4. Optional: add written summaries
+Pick a period at the top of the page. The URL keeps the range.
 
-Add `"summary": { "provider": "anthropic" }` to the config. Then set your key and run `summarize`. `collect` also updates summaries when the key is set.
+To fetch new data, run `collect` first:
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
-npx team-report summarize
+npx team-report collect && npx team-report
 ```
 
-See [Written summaries](#written-summaries) for other providers. Skip this step if you don't want summaries. The dashboard works without them.
-
-### 5. Build and open the dashboard
-
-```sh
-npx team-report build
-npx team-report serve
-```
-
-`serve` opens the dashboard in your browser at <http://localhost:4173>. Press Ctrl+C to stop the server.
-
-`build` writes a static site to `site/`. Pick a period at the top of the page. The URL keeps the range, so you can share the exact view.
+Add `.team-report/` (the data) and `site/` (the dashboard) to your `.gitignore`.
 
 To see one period's numbers in the terminal instead:
 
@@ -102,9 +90,20 @@ npx team-report report --range last-week
 npx team-report report --from 2026-03-01 --to 2026-03-31
 ```
 
-### 6. Optional: publish it and refresh it daily
+### 4. Optional: add written summaries
 
-Follow [Deploy to GitHub Pages](#deploy-to-github-pages). A scheduled workflow then runs steps 3 to 5 every day and publishes the site. Check [who can see it](#deploy-to-github-pages) first.
+Add `"summary": { "provider": "anthropic" }` to the config, then set your key and run:
+
+```sh
+export ANTHROPIC_API_KEY=sk-ant-...
+npx team-report summarize && npx team-report
+```
+
+`collect` also updates summaries when the key is set. See [Written summaries](#written-summaries) for other providers.
+
+### 5. Optional: publish it and refresh it daily
+
+Follow [Deploy to GitHub Pages](#deploy-to-github-pages). A scheduled workflow then fetches new data, rebuilds the dashboard and publishes it every day. Check [who can see it](#deploy-to-github-pages) first.
 
 ### Run from source
 
@@ -130,6 +129,7 @@ This builds a dashboard from made-up data in `demo-site/` and opens it in your b
 
 | Command                 | What it does                                                                                                                                                                                                                |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `team-report`           | Builds your report, serves it and opens it in your browser. Fetches the data first if there is none yet. Without a config file, it shows the demo. Options: `--port`, `--out`, `--no-open`, `--no-serve`.                   |
 | `team-report init`      | Writes a starter `team-report.config.json`.                                                                                                                                                                                 |
 | `team-report collect`   | Fetches merged PRs and issues for the rolling window into `.team-report/dataset.json`. If a summary provider is configured and its API key is set, it also updates the written summaries. Pass `--no-summary` to skip them. |
 | `team-report summarize` | Regenerates written summaries from the collected data.                                                                                                                                                                      |

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { analyze } from './analyze/report.ts';
 import { toSiteData, writeFileAtomic, writeSite } from './build/index.ts';
 import { collect, createClient } from './collect/index.ts';
-import { CONFIG_FILES, ConfigError, loadConfig, type ResolvedConfig } from './config.ts';
+import { CONFIG_FILES, ConfigError, findConfig, loadConfig, type ResolvedConfig } from './config.ts';
 import { demoConfig, demoDataset, demoSummaries } from './demo.ts';
 import { openBrowser } from './open.ts';
 import { serve } from './serve.ts';
@@ -18,7 +19,10 @@ import { DATASET_SCHEMA_VERSION } from './types.ts';
 
 const HELP = `team-report — GitHub team activity dashboards
 
-Usage: team-report <command> [options]
+Usage: team-report [command] [options]
+
+With no command, team-report builds your report and opens it in the browser. It
+fetches the data first if there is none yet. Without a config file, it shows the demo.
 
 Commands:
   init        Write a starter team-report.config.json
@@ -38,8 +42,8 @@ Options:
       --from <date>     report: start date, YYYY-MM-DD
       --to <date>       report: end date, YYYY-MM-DD
       --range <preset>  report: this-week | last-week | this-month | last-month | this-quarter
-      --no-serve        demo: only build
-      --no-open         serve/demo: don't open the browser
+      --no-serve        demo, or no command: only build
+      --no-open         Don't open the browser
   -h, --help            Show this help
   -v, --version         Show the version
 
@@ -160,6 +164,7 @@ export async function main(
   print: (text: string) => void = (t) => {
     process.stdout.write(t);
   },
+  assetsDir?: string,
 ): Promise<number> {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -184,15 +189,31 @@ export async function main(
     print(`${await version()}\n`);
     return 0;
   }
-  if (values.help || !command) {
+  if (values.help) {
     print(`${HELP}\n`);
-    return command || values.help ? 0 : 1;
+    return 0;
   }
   const port = values.port === undefined ? 4173 : Number(values.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new UsageError('--port must be a number between 0 and 65535');
 
   switch (command) {
+    case undefined: {
+      const run = (name: string, ...extra: string[]) => main([name, ...argv, ...extra], cwd, print, assetsDir);
+      if (!values.config && !findConfig(cwd)) {
+        log('No config found here, so this is a demo with made-up data. Run "team-report init" to set up your own.');
+        return run('demo', ...(values.out ? [] : ['--out', await mkdtemp(join(tmpdir(), 'team-report-demo-'))]));
+      }
+      const { dataset } = paths(await loadConfig(cwd, values.config), cwd);
+      if (existsSync(dataset)) {
+        const { generatedAt } = await readDataset(dataset);
+        log(`Using data collected ${generatedAt.slice(0, 10)}. Run "team-report collect" to refresh it.`);
+      } else {
+        await run('collect');
+      }
+      await run('build');
+      return values.serve ? run('serve') : 0;
+    }
     case 'init': {
       const target = resolve(cwd, values.config ?? 'team-report.config.json');
       if (existsSync(target)) throw new UsageError(`${target} already exists.`);
@@ -229,7 +250,7 @@ export async function main(
       const p = paths(config, cwd);
       const out = values.out ? resolve(cwd, values.out) : p.out;
       const site = toSiteData(await readDataset(p.dataset), await readSummaries(p.summaries), config);
-      await writeSite(site, out);
+      await writeSite(site, out, assetsDir);
       log(`Built the dashboard in ${out}${config.hideTitles ? ' (titles hidden)' : ''}.`);
       return 0;
     }
@@ -257,7 +278,7 @@ export async function main(
       const config = demoConfig();
       const dataset = demoDataset(Date.now(), config);
       const out = resolve(cwd, values.out ?? 'demo-site');
-      await writeSite(toSiteData(dataset, demoSummaries(dataset, config), config), out);
+      await writeSite(toSiteData(dataset, demoSummaries(dataset, config), config), out, assetsDir);
       log(`Built the demo dashboard in ${out} from made-up data.`);
       if (!values.serve) return 0;
       await startServer(out, port, values.open);

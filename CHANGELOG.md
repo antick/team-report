@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Optional written summaries per week and month through Anthropic or any OpenAI-compatible API, cached by input.
 - `hideTitles` option that publishes counts only.
 - Requires Node.js 26 (LTS). Development uses Biome for linting and formatting.
+- `team-report` with no command builds your report and opens it, fetching data first if needed. Without a config file, it shows the demo.
 - `serve` and `demo` open the dashboard in the browser. Pass `--no-open` to turn this off.
 - `build`, `serve`, `report`, `init` and `demo` commands, an example config and a GitHub Pages workflow.
 
