@@ -55,7 +55,7 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
         stats: {
           login,
           name: displayName(login, options),
-          isMember: key in options.members,
+          isMember: Object.hasOwn(options.members, key),
           mergedPrs: 0,
           tickets: 0,
           commits: 0,

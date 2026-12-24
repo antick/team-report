@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
 import { SITE_ASSETS } from '../src/build/index.ts';
 import { main } from '../src/cli.ts';
@@ -192,6 +192,11 @@ test('a rejected AI key still builds the report, and a changed config collects a
     await assert.rejects(run('summarize'), /401/, 'the explicit command still fails');
 
     await configure(['acme/app', 'acme/api']);
+    const warnings: string[] = [];
+    const stderr = mock.method(process.stderr, 'write', (text: string) => warnings.push(text) > 0);
+    await main(['report'], dir, () => {}).finally(() => stderr.mock.restore());
+    assert.match(warnings.join(''), /collected with other repositories/);
+
     assert.equal(await run('--no-serve'), 0);
     assert.deepEqual(await repositories(), ['acme/app', 'acme/api']);
   } finally {

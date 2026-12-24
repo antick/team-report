@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { constants, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -82,6 +82,11 @@ async function readDataset(path: string): Promise<Dataset> {
   return ds;
 }
 
+function warnIfOutdated(dataset: Dataset, config: ResolvedConfig): void {
+  if (dataset.collectedWith !== collectionKey(config))
+    log('Warning: the data was collected with other repositories or another time window. Run "team-report collect".');
+}
+
 async function readSummaries(path: string): Promise<SummaryStore> {
   return existsSync(path) ? readJson<SummaryStore>(path) : emptyStore();
 }
@@ -152,6 +157,13 @@ async function startServer(dir: string, port: number, open: boolean): Promise<vo
   if (open && process.stderr.isTTY && !process.env.CI) openBrowser(url);
 }
 
+/** Delete a temporary folder when the process ends, including when the server is stopped. */
+function removeOnExit(dir: string): void {
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+    process.once(signal, () => process.exit(128 + constants.signals[signal]));
+}
+
 const STARTER = {
   title: 'Our team',
   repositories: ['your-org/your-repo'],
@@ -206,7 +218,10 @@ export async function main(
       const run = (name: string, ...extra: string[]) => main([name, ...argv, ...extra], cwd, print, assetsDir);
       if (!values.config && !findConfig(cwd)) {
         log('No config found here, so this is a demo with made-up data. Run "team-report init" to set up your own.');
-        return run('demo', ...(values.out ? [] : ['--out', await mkdtemp(join(tmpdir(), 'team-report-demo-'))]));
+        if (values.out) return run('demo');
+        const dir = await mkdtemp(join(tmpdir(), 'team-report-demo-'));
+        if (values.serve) removeOnExit(dir);
+        return run('demo', '--out', dir);
       }
       const config = await loadConfig(cwd, values.config);
       const { dataset } = paths(config, cwd);
@@ -256,10 +271,7 @@ export async function main(
       const p = paths(config, cwd);
       const out = values.out ? resolve(cwd, values.out) : p.out;
       const dataset = await readDataset(p.dataset);
-      if (dataset.collectedWith !== collectionKey(config))
-        log(
-          'Warning: the data was collected with other repositories or another time window. Run "team-report collect".',
-        );
+      warnIfOutdated(dataset, config);
       const site = toSiteData(dataset, await readSummaries(p.summaries), config);
       await writeSite(site, out, assetsDir);
       log(`Built the dashboard in ${out}${config.hideTitles ? ' (titles hidden)' : ''}.`);
@@ -281,6 +293,7 @@ export async function main(
     case 'report': {
       const config = await loadConfig(cwd, values.config);
       const dataset = await readDataset(paths(config, cwd).dataset);
+      warnIfOutdated(dataset, config);
       const report = analyze(dataset, parseRange(values, config), config.analysis);
       print(`${JSON.stringify(report, null, 2)}\n`);
       return 0;

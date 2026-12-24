@@ -33,7 +33,9 @@ export function loginOf(actor: Actor | null): string {
 }
 
 export function displayName(login: string, options: Pick<AnalysisOptions, 'members'>): string {
-  return options.members[login.toLowerCase()] ?? login;
+  const key = login.toLowerCase();
+  // Own keys only: GitHub logins such as "constructor" are also built-in object properties.
+  return Object.hasOwn(options.members, key) ? (options.members[key] ?? login) : login;
 }
 
 /** True when the PR targets a release/production branch and is a promotion, not new work. */

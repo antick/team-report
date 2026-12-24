@@ -25,6 +25,12 @@ test('bot-authored PRs are excluded from people and counted as a bot total', () 
   );
 });
 
+test('a login that is also a built-in object property is an ordinary person', () => {
+  const r = analyze({ pullRequests: [pr({ author: user('constructor') })], issues: [] }, MARCH, options());
+  const p = personOf(r, 'constructor');
+  assert.deepEqual([p.name, p.isMember, p.mergedPrs], ['constructor', false, 1]);
+});
+
 test('PRs into the release branch are promotions, never per person', () => {
   const r = analyze(
     { pullRequests: [pr(), pr({ baseRef: 'main', commits: 40, additions: 900 })], issues: [] },
