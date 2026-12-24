@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Team report</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='8' width='3' height='7' rx='1' fill='%23257de0'/%3E%3Crect x='6.5' y='4' width='3' height='11' rx='1' fill='%23257de0'/%3E%3Crect x='12' y='1' width='3' height='14' rx='1' fill='%23257de0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    try { const t = localStorage.getItem('team-report-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to the report</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <div>
+        <h1 id="title">Team report</h1>
+        <details class="meta">
+          <summary id="meta">Loading…</summary>
+          <ul id="repos" class="repo-list"></ul>
+        </details>
+      </div>
+      <label class="theme-picker">
+        <span>Theme</span>
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+    <nav class="wrap picker" aria-label="Period">
+      <!-- biome-ignore lint/a11y/useSemanticElements: a labelled button group, not form fields -->
+      <div id="presets" class="segmented" role="group" aria-label="Preset periods"></div>
+      <form id="custom" class="custom-range">
+        <label>From <input id="from" type="date" required></label>
+        <label>To <input id="to" type="date" required></label>
+        <button type="submit">Apply</button>
+        <span id="custom-error" class="error" role="alert"></span>
+      </form>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <p id="loading" class="muted">Loading data…</p>
+    <p id="app-error" class="error-box" role="alert" hidden></p>
+    <div id="content" hidden>
+      <p class="period"><span class="muted">Showing</span> <strong id="period-label"></strong></p>
+      <p id="range-warning" class="notice" hidden></p>
+      <section id="totals"></section>
+      <section id="summary" class="card summary" hidden></section>
+      <section id="charts"></section>
+      <section id="people"></section>
+      <section id="table"></section>
+      <section id="closed"></section>
+      <section id="created"></section>
+      <section id="notes" class="notes">
+        <h2>Reading the numbers</h2>
+        <dl>
+          <dt>Merged PRs</dt>
+          <dd>Pull requests merged in the period, by author. PRs into the release branch are <em>promotions</em> and are listed separately, never credited to a person. PRs opened by bots are excluded and shown as a bot total.</dd>
+          <dt>Tickets</dt>
+          <dd>Unique issues a person's merged PRs close (GitHub "closing" links) or mention as <code>#123</code> in the title. Each ticket counts once per person and once in the team total, however many PRs touch it. Mentions of other pull requests (such as the parent of a stacked PR) are not tickets.</dd>
+          <dt>Commits</dt>
+          <dd>The sum of each merged PR's commit count, not commits on the default branch. Squash-merging does not change it.</dd>
+          <dt>Lines and files</dt>
+          <dd>Additions, deletions and changed files summed over merged PRs. A file changed in two PRs counts twice. Generated files and lockfiles count too.</dd>
+          <dt>Median time to merge</dt>
+          <dd>The middle value of "opened → merged" across the person's merged PRs, in hours or days. Drafts count from when the PR was opened.</dd>
+          <dt>Days with a merge</dt>
+          <dd>Calendar days, in the report's time zone, on which the person merged at least one PR.</dd>
+          <dt>Reviews given</dt>
+          <dd>Merged PRs by someone else that the person reviewed (approved, requested changes or commented), counted once per PR. Self-reviews and bot reviewers are excluded.</dd>
+          <dt>Review threads received</dt>
+          <dd>Review comment threads opened on the person's merged PRs.</dd>
+          <dt>Issues created and closed</dt>
+          <dd>Issues opened by the person, and issues the person closed (directly, or by merging a PR that closed them). Issues opened or closed by bots are excluded.</dd>
+          <dt>Merges by week</dt>
+          <dd>7-day buckets starting on the first day of the selected period. The last bucket may be shorter.</dd>
+          <dt>Type</dt>
+          <dd>Read from the PR title prefix, such as <code>fix:</code>, <code>feat(api):</code> or <code>[CHORE]</code>. Titles without a known prefix are "untagged".</dd>
+        </dl>
+        <p class="caveat"><strong>Limits.</strong> These numbers describe activity, not effort or value. One PR can be a one-line fix or a month of work, and commit and line counts depend on habits more than impact. Tickets usually compare people more fairly than PR counts. Reviews, mentoring, design, support and on-call work are mostly invisible here. Use the numbers to start a conversation, not to rank people.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap site-footer">
+    <p class="muted small">Built with <a href="https://github.com/antick/team-report">team-report</a>.</p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

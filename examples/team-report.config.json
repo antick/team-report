@@ -1,0 +1,29 @@
+{
+  "title": "Platform team",
+  "repositories": ["your-org/web", "your-org/api"],
+  "exclude": [],
+  "members": {
+    "octocat": "Mona Lisa Octocat",
+    "hubot": "Hubot Smith"
+  },
+  "bots": ["release-robot"],
+  "timezone": "Europe/Berlin",
+  "weekStartsOn": "monday",
+  "releaseBranches": ["production"],
+  "prTypes": [
+    { "type": "feat", "prefixes": ["feature"] },
+    { "type": "fix", "prefixes": ["bugfix", "hotfix"] },
+    "update",
+    "refactor",
+    "chore",
+    "docs"
+  ],
+  "windowMonths": 12,
+  "hideTitles": false,
+  "outDir": "site",
+  "summary": {
+    "provider": "anthropic",
+    "weeks": 12,
+    "months": 12
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "team-report",
+  "version": "0.1.0",
+  "description": "Turn a GitHub team's pull requests and issues into a static, shareable activity dashboard with per-person stats and optional written summaries.",
+  "keywords": [
+    "github",
+    "dashboard",
+    "engineering-metrics",
+    "team",
+    "pull-requests",
+    "report",
+    "github-pages",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Antick",
+  "homepage": "https://github.com/antick/team-report#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antick/team-report.git"
+  },
+  "bugs": {
+    "url": "https://github.com/antick/team-report/issues"
+  },
+  "type": "module",
+  "bin": {
+    "team-report": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "demo": "npm run build && node dist/cli.js demo",
+    "prepack": "npm run build",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

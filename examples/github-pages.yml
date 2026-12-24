@@ -1,0 +1,73 @@
+# Copy to .github/workflows/team-report.yml in the repository that holds your
+# team-report.config.json, then:
+#   1. Settings → Pages → Build and deployment → Source: GitHub Actions.
+#   2. Settings → Secrets and variables → Actions → New repository secret:
+#      TEAM_REPORT_TOKEN = a fine-grained token with read-only access to
+#      "Contents", "Issues", "Pull requests" and "Metadata" on the repositories
+#      you report on. (GITHUB_TOKEN only works when reporting on this repository.)
+#   3. Optional, for written summaries: add ANTHROPIC_API_KEY or OPENAI_API_KEY.
+#
+# GitHub Pages sites are public unless your plan supports private Pages.
+# Turn on "hideTitles" in the config if titles should not be published.
+name: Team report
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # daily at 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-report-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # Keeps generated summaries between runs so unchanged periods are not re-sent to the LLM.
+      # Cache only this file: people who can open a pull request can read caches, and
+      # dataset.json holds every title even when "hideTitles" is on.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .team-report/summaries.json
+          key: team-report-${{ github.run_id }}
+          restore-keys: team-report-
+
+      - name: Collect GitHub activity
+        run: npx --yes team-report@0.1.0 collect
+        env:
+          GITHUB_TOKEN: ${{ secrets.TEAM_REPORT_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+      - name: Build the dashboard
+        run: npx --yes team-report@0.1.0 build --out site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
