@@ -64,8 +64,12 @@ Open an issue with the matching template. For bugs, include your Node version, t
 
 ## Releasing (maintainers)
 
-1. Move the "Unreleased" notes in `CHANGELOG.md` under a new version heading.
-2. Run `npm version <patch|minor|major>`.
-3. Run `npm publish`. `prepack` builds `dist/` first.
-4. Push the tag and create a GitHub release from the changelog entry.
-5. Update the version in `examples/github-pages.yml`.
+1. In a pull request, run `npm version <patch|minor|major> --no-git-tag-version`. Update the version in `examples/github-pages.yml`, and move the "Unreleased" notes in `CHANGELOG.md` under the new version.
+2. After merging, tag the merge commit on `main` and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag -a v1.2.3 -m "team-report 1.2.3" && git push origin v1.2.3
+   ```
+
+3. Approve the **Release** workflow run on GitHub. It publishes to npm with provenance, so no npm token is needed.
