@@ -1,5 +1,14 @@
 /** Which period the dashboard shows, and which summary belongs to it. No DOM access, so it can be tested. */
-import { daysBetween, isPreset, isValidDate, localDate, type Preset, resolvePreset } from '../time.ts';
+import {
+  calendarMonths,
+  calendarWeeks,
+  daysBetween,
+  isPreset,
+  isValidDate,
+  localDate,
+  type Preset,
+  resolvePreset,
+} from '../time.ts';
 import type { DateRange, SiteData, Summary } from '../types.ts';
 
 export type Selection = { preset: Preset | 'custom'; range: DateRange };
@@ -28,8 +37,9 @@ export function selectionFromSearch(
 }
 
 /**
- * The summary written for exactly this range. Days outside the data are ignored
- * on both ends, because a running week or month is summarised up to the last refresh.
+ * The summary for this range, if the range is a whole calendar week or month, or
+ * a running one up to the last refresh. The summary can end earlier than the
+ * range when a later update failed; its own `range` says which days it covers.
  */
 export function findSummary(
   data: Pick<SiteData, 'window' | 'generatedAt' | 'options' | 'summaries'>,
@@ -38,5 +48,10 @@ export function findSummary(
   const bounds = dataBounds(data);
   const from = range.from < bounds.from ? bounds.from : range.from;
   const to = range.to > bounds.to ? bounds.to : range.to;
-  return data.summaries.find((s) => s.range.from === from && s.range.to === to) ?? null;
+  const { weekStartsOn } = data.options;
+  const covers = (kind: Summary['kind']): boolean => {
+    const [period] = kind === 'week' ? calendarWeeks(from, from, weekStartsOn) : calendarMonths(from, from);
+    return period !== undefined && to === (period.to > bounds.to ? bounds.to : period.to);
+  };
+  return data.summaries.find((s) => s.range.from === from && covers(s.kind)) ?? null;
 }

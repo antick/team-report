@@ -41,6 +41,17 @@ test('a running period keeps its summary after the last refresh', () => {
   assert.equal(textFor('2026-11-01', '2026-11-30'), 'month 2026-11-01');
 });
 
+test('an older summary still shows when a later update failed', () => {
+  const stale = {
+    ...data,
+    summaries: [summary('week', '2026-11-16', '2026-11-17'), summary('week', '2026-11-09', '2026-11-13')],
+  };
+  const find = (from: string, to: string) => findSummary(stale, { from, to })?.range.to;
+  assert.equal(find('2026-11-16', '2026-11-18'), '2026-11-17', 'this week');
+  assert.equal(find('2026-11-09', '2026-11-15'), '2026-11-13', 'last week');
+  assert.equal(find('2026-11-09', '2026-11-13'), undefined, 'still not for part of a week');
+});
+
 test('the URL selects a preset or custom range and falls back to last week', () => {
   const select = (search: string) => selectionFromSearch(search, NOW, options());
   const lastWeek = { preset: 'last-week', range: { from: '2026-11-09', to: '2026-11-15' } };

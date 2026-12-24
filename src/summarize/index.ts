@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { analyze, groupBy } from '../analyze/report.ts';
 import type { ResolvedConfig } from '../config.ts';
-import { calendarMonths, calendarWeeks, daysBetween, formatRange, localDate } from '../time.ts';
+import { calendarMonths, calendarWeeks, daysBetween, formatDate, formatRange, localDate } from '../time.ts';
 import type { Dataset, DateRange, PeriodReport, Summary, SummaryStore } from '../types.ts';
 import { type CompletionRequest, complete, type ProviderConfig } from './providers.ts';
 
@@ -60,7 +60,8 @@ export function summaryPeriods(
 export function buildPrompt(report: PeriodReport, kind: 'week' | 'month'): string | null {
   if (report.mergedPrs.length === 0 && report.closedIssues.length === 0) return null;
   const lines: string[] = [];
-  lines.push(`Period: ${kind} of ${formatRange(report.range, 'en-GB')}`);
+  // No end date: it moves every day while a period runs, and would make unchanged work look new.
+  lines.push(`Period: ${kind} starting ${formatDate(report.range.from, 'en-GB')}`);
   const t = report.totals;
   lines.push(
     `Totals: ${t.mergedPrs} merged PRs, ${t.tickets} tickets, ${t.issuesClosed} issues closed, ${t.issuesCreated} issues created, ${t.contributors} contributors.`,
@@ -149,7 +150,7 @@ export async function summarize(
     const hash = inputHash(prompt, provider, config.summary.instructions);
     const prior = existing.get(key);
     if (prior && prior.inputHash === hash) {
-      next.push(prior);
+      next.push({ ...prior, range: period.range });
       reused += 1;
       continue;
     }

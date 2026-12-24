@@ -59,6 +59,13 @@ test('summarize generates, then reuses cached summaries until the input changes'
   const second = await summarize(dataset(), config, first.store, { apiKey: 'k', completeFn });
   assert.deepEqual([second.generated, second.reused], [0, 2]);
 
+  const nextDay = await summarize({ ...dataset(), generatedAt: '2026-03-13T00:00:00Z' }, config, first.store, {
+    apiKey: 'k',
+    completeFn,
+  });
+  assert.deepEqual([nextDay.generated, nextDay.reused], [0, 2], 'a new day without new work is not sent again');
+  assert.ok(nextDay.store.summaries.every((s) => s.range.to === '2026-03-13'));
+
   const changed = dataset([...dataset().pullRequests, pr({ mergedAt: '2026-03-11T10:00:00Z', author: user('grace') })]);
   const third = await summarize(changed, config, second.store, { apiKey: 'k', completeFn });
   assert.deepEqual([third.generated, third.reused], [2, 0], 'the week and the month both changed');

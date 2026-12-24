@@ -55,10 +55,33 @@ function svgRoot(width: number, height: number, label: string): SVGElement {
     width,
     height,
     viewBox: `0 0 ${width} ${height}`,
-    role: 'img',
-    'aria-label': label,
+    role: 'group',
+    'aria-label': `${label}. Use the arrow keys to move between bars.`,
     class: 'chart-svg',
   });
+}
+
+const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/** Make the chart one Tab stop: arrow keys, Home and End move between its bars. */
+function withArrowKeys(svg: SVGElement): SVGElement {
+  // The bars' own labels carry every value, so the drawn text would only be read twice.
+  for (const text of svg.querySelectorAll('text')) text.setAttribute('aria-hidden', 'true');
+  const marks = [...svg.querySelectorAll<SVGElement>('.mark')];
+  const makeTabStop = (current: number): void => {
+    for (const [i, mark] of marks.entries()) mark.setAttribute('tabindex', i === current ? '0' : '-1');
+  };
+  makeTabStop(0);
+  svg.addEventListener('focusin', (e) => makeTabStop(marks.indexOf(e.target as SVGElement)));
+  svg.addEventListener('keydown', (e) => {
+    const current = marks.indexOf(e.target as SVGElement);
+    const step = ARROWS[e.key];
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? marks.length - 1 : step ? current + step : current;
+    if (next === current) return;
+    e.preventDefault();
+    marks[Math.min(marks.length - 1, Math.max(0, next))]?.focus();
+  });
+  return svg;
 }
 
 function texturePattern(id: string, color: string): SVGElement {
@@ -93,7 +116,7 @@ export function horizontalBars(
         truncate(row.label, labelW - 12),
       ),
     );
-    const g = s('g', { tabindex: 0, 'data-tip': row.tip, 'aria-label': row.tip, role: 'img', class: 'mark' });
+    const g = s('g', { 'data-tip': row.tip, 'aria-label': row.tip, role: 'img', class: 'mark' });
     g.append(s('rect', { x: labelW, y: y + 2, width: plotW + valueW, height: rowH - 4, fill: 'transparent' }));
     if (w > 0)
       g.append(s('path', { d: barPath(labelW, y + 5, Math.max(w, 2), rowH - 10, 'right'), fill: 'var(--series-1)' }));
@@ -106,7 +129,7 @@ export function horizontalBars(
       ),
     );
   });
-  return svg;
+  return withArrowKeys(svg);
 }
 
 interface ColumnOptions {
@@ -183,7 +206,6 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
               ? barPath(cx - colW / 2, y1, colW, segH, 'up')
               : `M${cx - colW / 2},${y1}h${colW}v${segH}h${-colW}z`,
             fill: se.pattern ? `url(#${se.pattern})` : se.color,
-            tabindex: 0,
             'data-tip': tip,
             'aria-label': tip,
             role: 'img',
@@ -208,7 +230,7 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
         const v = o.values[si]?.[wi] ?? 0;
         const x = cx - colW / 2 + si * (bw + 2);
         const tip = `${se.label}, ${weekName}: ${fmt(v)}`;
-        const g = s('g', { tabindex: 0, 'data-tip': tip, 'aria-label': tip, role: 'img', class: 'mark' });
+        const g = s('g', { 'data-tip': tip, 'aria-label': tip, role: 'img', class: 'mark' });
         g.append(s('rect', { x, y: pad.top, width: bw, height: plotH, fill: 'transparent' }));
         if (v > 0)
           g.append(
@@ -221,7 +243,7 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
       });
     }
   });
-  return svg;
+  return withArrowKeys(svg);
 }
 
 export function legend(series: Series[]): HTMLElement {
