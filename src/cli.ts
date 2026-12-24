@@ -9,6 +9,7 @@ import { toSiteData, writeFileAtomic, writeSite } from './build/index.ts';
 import { collect, createClient } from './collect/index.ts';
 import { CONFIG_FILES, ConfigError, loadConfig, type ResolvedConfig } from './config.ts';
 import { demoConfig, demoDataset, demoSummaries } from './demo.ts';
+import { openBrowser } from './open.ts';
 import { serve } from './serve.ts';
 import { emptyStore, summarize } from './summarize/index.ts';
 import { isPreset, isValidDate, resolvePreset } from './time.ts';
@@ -25,9 +26,9 @@ Commands:
               then write summaries if a provider is configured
   summarize   (Re)generate written summaries from collected data
   build       Write the static dashboard to the output directory
-  serve       Preview the built dashboard locally
+  serve       Serve the built dashboard locally and open it in the browser
   report      Print one period's numbers as JSON
-  demo        Build and serve a dashboard from made-up data (no token needed)
+  demo        Build, serve and open a dashboard from made-up data (no token needed)
 
 Options:
   -c, --config <path>   Config file (default: ${CONFIG_FILES.join(', ')})
@@ -38,6 +39,7 @@ Options:
       --to <date>       report: end date, YYYY-MM-DD
       --range <preset>  report: this-week | last-week | this-month | last-month | this-quarter
       --no-serve        demo: only build
+      --no-open         serve/demo: don't open the browser
   -h, --help            Show this help
   -v, --version         Show the version
 
@@ -126,13 +128,20 @@ function parseRange(values: { from?: string; to?: string; range?: string }, conf
   return resolvePreset(preset, Date.now(), config.analysis.timezone, config.analysis.weekStartsOn);
 }
 
-async function startServer(dir: string, port: number): Promise<void> {
+async function startServer(dir: string, port: number, open: boolean): Promise<void> {
   if (!existsSync(join(dir, 'index.html')))
     throw new UsageError(`Nothing to serve in ${dir}. Run "team-report build" first.`);
-  const server = await serve(dir, port);
+  const server = await serve(dir, port).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE')
+      throw new UsageError(`Port ${port} is already in use. Stop the other server, or pass another --port.`);
+    throw err;
+  });
   const address = server.address();
   const actual = typeof address === 'object' && address ? address.port : port;
-  log(`Serving ${dir} at http://localhost:${actual}/ (Ctrl+C to stop)`);
+  const url = `http://localhost:${actual}/`;
+  log(`Serving ${dir} at ${url} (Ctrl+C to stop)`);
+  // Only open a browser for a person at a terminal, not in scripts or CI.
+  if (open && process.stderr.isTTY && !process.env.CI) openBrowser(url);
 }
 
 const STARTER = {
@@ -162,6 +171,7 @@ export async function main(
       port: { type: 'string', short: 'p' },
       summary: { type: 'boolean', default: true },
       serve: { type: 'boolean', default: true },
+      open: { type: 'boolean', default: true },
       from: { type: 'string' },
       to: { type: 'string' },
       range: { type: 'string' },
@@ -233,7 +243,7 @@ export async function main(
           dir = resolve(cwd, 'site');
         }
       }
-      await startServer(dir, port);
+      await startServer(dir, port, values.open);
       return -1; // keep running
     }
     case 'report': {
@@ -250,7 +260,7 @@ export async function main(
       await writeSite(toSiteData(dataset, demoSummaries(dataset, config), config), out);
       log(`Built the demo dashboard in ${out} from made-up data.`);
       if (!values.serve) return 0;
-      await startServer(out, port);
+      await startServer(out, port, values.open);
       return -1;
     }
     default:

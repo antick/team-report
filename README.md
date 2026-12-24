@@ -88,8 +88,10 @@ See [Written summaries](#written-summaries) for other providers. Skip this step 
 
 ```sh
 npx team-report build
-npx team-report serve     # open http://localhost:4173
+npx team-report serve
 ```
+
+`serve` opens the dashboard in your browser at <http://localhost:4173>. Press Ctrl+C to stop the server.
 
 `build` writes a static site to `site/`. Pick a period at the top of the page. The URL keeps the range, so you can share the exact view.
 
@@ -122,7 +124,7 @@ npm link          # puts the team-report command on your PATH
 npx team-report demo
 ```
 
-This builds a dashboard from made-up data in `demo-site/` and serves it on <http://localhost:4173>. You don't need a token. The data is anchored to today's date, so every preset period has activity in it.
+This builds a dashboard from made-up data in `demo-site/` and opens it in your browser at <http://localhost:4173>. Press Ctrl+C to stop. You don't need a token. The data is anchored to today's date, so every preset period has activity in it.
 
 ## Commands
 
@@ -132,9 +134,9 @@ This builds a dashboard from made-up data in `demo-site/` and serves it on <http
 | `team-report collect`   | Fetches merged PRs and issues for the rolling window into `.team-report/dataset.json`. If a summary provider is configured and its API key is set, it also updates the written summaries. Pass `--no-summary` to skip them. |
 | `team-report summarize` | Regenerates written summaries from the collected data.                                                                                                                                                                      |
 | `team-report build`     | Writes the static dashboard (`index.html`, `app.js`, `styles.css`, `data.json`) to `outDir`, or to the folder given with `--out`.                                                                                           |
-| `team-report serve`     | Serves the built site locally. Options: `--port`, `--out`.                                                                                                                                                                  |
+| `team-report serve`     | Serves the built site locally and opens it in your browser. Options: `--port`, `--out`, `--no-open`.                                                                                                                        |
 | `team-report report`    | Prints one period's numbers as JSON. Pass `--range last-month`, or `--from 2026-03-01 --to 2026-03-31`.                                                                                                                     |
-| `team-report demo`      | Builds and serves the demo dashboard. Pass `--no-serve` to only build it.                                                                                                                                                   |
+| `team-report demo`      | Builds the demo dashboard, serves it and opens it in your browser. Options: `--port`, `--out`, `--no-open`, or `--no-serve` to only build it.                                                                               |
 
 Every command accepts `--config <path>`. Commands exit with code 1 and a one-line message when something is wrong, for example a missing token, an invalid config or a repository the token can't see.
 

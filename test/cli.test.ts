@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
 import { main } from '../src/cli.ts';
 import { demoConfig, demoDataset } from '../src/demo.ts';
+import { openCommand } from '../src/open.ts';
 
 async function capture(fn: (print: (t: string) => void) => Promise<unknown>): Promise<string> {
   let out = '';
@@ -23,6 +26,26 @@ test('help and version', async () => {
 test('unknown commands and bad flags fail clearly', async () => {
   await assert.rejects(main(['nope']), /Unknown command "nope"/);
   await assert.rejects(main(['serve', '--port', 'abc']), /--port/);
+});
+
+test('the browser command matches the platform', () => {
+  const url = 'http://localhost:4173/';
+  assert.deepEqual(openCommand(url, 'linux'), ['xdg-open', [url]]);
+  assert.deepEqual(openCommand(url, 'darwin'), ['open', [url]]);
+  assert.deepEqual(openCommand(url, 'win32'), ['cmd', ['/c', 'start', '', url]]);
+});
+
+test('serve explains a port that is already in use', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  await writeFile(join(dir, 'index.html'), '');
+  const other = createServer();
+  await new Promise<void>((done) => other.listen(0, '127.0.0.1', done));
+  try {
+    const { port } = other.address() as AddressInfo;
+    await assert.rejects(main(['serve', '--no-open', '--out', dir, '--port', String(port)]), /already in use/);
+  } finally {
+    other.close();
+  }
 });
 
 test('init writes a starter config once', async () => {
