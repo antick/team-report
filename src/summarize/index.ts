@@ -98,17 +98,28 @@ export interface SummarizeOptions {
   completeFn?: (req: CompletionRequest) => Promise<string>;
 }
 
+export interface SummarizeResult {
+  store: SummaryStore;
+  generated: number;
+  reused: number;
+  skipped: number;
+  failed: number;
+  fatalError: Error | null;
+}
+
 /**
  * Generate missing or stale summaries. Returns the updated store and how many
- * periods were generated, reused and skipped (no activity).
+ * periods were generated, reused and skipped (no activity). An error that would
+ * fail for every period, such as a rejected key, stops the run and is returned
+ * as `fatalError`; summaries written before it are kept.
  */
 export async function summarize(
   dataset: Dataset,
   config: ResolvedConfig,
   store: SummaryStore,
   opts: SummarizeOptions,
-): Promise<{ store: SummaryStore; generated: number; reused: number; skipped: number; failed: number }> {
-  if (!config.summary) return { store, generated: 0, reused: 0, skipped: 0, failed: 0 };
+): Promise<SummarizeResult> {
+  if (!config.summary) return { store, generated: 0, reused: 0, skipped: 0, failed: 0, fatalError: null };
   const log = opts.log ?? (() => {});
   const provider: ProviderConfig = {
     provider: config.summary.provider,
@@ -125,6 +136,7 @@ export async function summarize(
     reused = 0,
     skipped = 0,
     failed = 0;
+  let fatalError: Error | null = null;
 
   for (const period of summaryPeriods(dataset, config)) {
     const key = `${period.kind}:${period.range.from}`;
@@ -158,16 +170,19 @@ export async function summarize(
       const e = err as Error & { fatal?: boolean };
       log(`Could not summarise ${period.kind} ${formatRange(period.range, 'en-GB')}: ${e.message}`);
       if (prior) next.push(prior); // Keep the older text rather than losing it.
-      if (e.fatal) throw err;
+      if (e.fatal) {
+        fatalError = e;
+        break;
+      }
     }
   }
 
-  // Keep summaries for periods we no longer regenerate (older than the limit) only if still in the window.
+  // Keep summaries for periods this run did not reach or no longer regenerates, if still in the window.
   const since = localDate(dataset.window.since, config.analysis.timezone);
   const kept = new Set(next.map((s) => `${s.kind}:${s.range.from}`));
   for (const s of store.summaries) {
     if (!kept.has(`${s.kind}:${s.range.from}`) && daysBetween(since, s.range.from) >= 0) next.push(s);
   }
   next.sort((a, b) => a.kind.localeCompare(b.kind) || a.range.from.localeCompare(b.range.from));
-  return { store: { schemaVersion: 1, summaries: next }, generated, reused, skipped, failed };
+  return { store: { schemaVersion: 1, summaries: next }, generated, reused, skipped, failed, fatalError };
 }

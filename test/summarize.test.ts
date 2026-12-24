@@ -75,15 +75,17 @@ test('summarize keeps the previous text when a call fails and stops on fatal err
   });
   assert.equal(failed.failed, 2);
   assert.equal(failed.store.summaries.filter((s) => s.text === 'Old').length, 2);
-  await assert.rejects(
-    summarize(changed, config, ok.store, {
-      apiKey: 'k',
-      completeFn: async () => {
-        throw new ProviderError('bad key', true);
-      },
-    }),
-    /bad key/,
-  );
+  let calls = 0;
+  const fatal = await summarize(changed, config, ok.store, {
+    apiKey: 'k',
+    completeFn: async () => {
+      calls += 1;
+      if (calls === 1) return 'New';
+      throw new ProviderError('bad key', true);
+    },
+  });
+  assert.match(fatal.fatalError?.message ?? '', /bad key/);
+  assert.deepEqual(fatal.store.summaries.map((s) => s.text).sort(), ['New', 'Old'], 'finished work is kept');
 });
 
 test('summarize does nothing without a summary provider', async () => {

@@ -52,7 +52,8 @@ export function isPromotion(
 }
 
 const BRACKET = /^\s*\[([^\]]+)\]/;
-const CONVENTIONAL = /^\s*([A-Za-z][A-Za-z-]*)(?:\([^)]*\))?!?\s*[:|–—-]/;
+// A hyphen separates only next to a space, so "Test-driven retries" has no prefix.
+const CONVENTIONAL = /^\s*([A-Za-z][A-Za-z-]*)(?:\([^)]*\))?!?(?:\s*[:|–—]|\s+-|-\s)/;
 
 /**
  * PR type from a title prefix: "fix: …", "feat(api)!: …", "[FIX] …", "FIX - …".
@@ -82,7 +83,12 @@ export function issueType(issue: IssueRecord, closingPrTitle: string | null, rul
 export const ticketKey = (repo: string, number: number): string => `${repo.toLowerCase()}#${number}`;
 
 // "#123" or "owner/repo#123", not preceded by a word character, "/" or "&" (HTML entities).
-const TITLE_REF = /(?<![\w/&])(?:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))?#(\d+)\b/g;
+export const TITLE_REF = /(?<![\w/&])(?:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))?#(\d+)\b/g;
+
+/** Keys of the `#123` and `owner/repo#123` references in a PR title. */
+export function titleRefs(pr: Pick<PullRequestRecord, 'repo' | 'title'>): string[] {
+  return [...pr.title.matchAll(TITLE_REF)].map((m) => ticketKey(m[1] ?? pr.repo, Number(m[2])));
+}
 
 /**
  * Tickets a merged PR accounts for: its closing issues plus `#123` references
@@ -92,8 +98,7 @@ const TITLE_REF = /(?<![\w/&])(?:([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))?#(\d+)\b/g;
 export function prTickets(pr: PullRequestRecord, knownPrs: ReadonlySet<string>): Set<string> {
   const keys = new Set<string>();
   for (const issue of pr.closingIssues) keys.add(ticketKey(issue.repo, issue.number));
-  for (const m of pr.title.matchAll(TITLE_REF)) {
-    const key = ticketKey(m[1] ?? pr.repo, Number(m[2]));
+  for (const key of titleRefs(pr)) {
     if (key === ticketKey(pr.repo, pr.number) || knownPrs.has(key)) continue;
     keys.add(key);
   }

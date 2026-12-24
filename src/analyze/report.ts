@@ -24,6 +24,7 @@ import {
 export interface ActivityData {
   pullRequests: PullRequestRecord[];
   issues: IssueRecord[];
+  referencedPrs?: string[];
 }
 
 const HOUR_MS = 3_600_000;
@@ -83,7 +84,10 @@ export function analyze(data: ActivityData, range: DateRange, options: AnalysisO
   // Every configured member gets a row, even with no activity in the range.
   for (const login of Object.keys(options.members)) person(login);
 
-  const knownPrs = new Set(data.pullRequests.map((pr) => ticketKey(pr.repo, pr.number)));
+  const knownPrs = new Set([
+    ...data.pullRequests.map((pr) => ticketKey(pr.repo, pr.number)),
+    ...(data.referencedPrs ?? []),
+  ]);
   const prTitles = new Map(data.pullRequests.map((pr) => [ticketKey(pr.repo, pr.number), pr.title]));
   const teamTickets = new Set<string>();
   const totals: PeriodReport['totals'] = {

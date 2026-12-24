@@ -76,6 +76,10 @@ export interface Dataset {
   repositories: string[];
   pullRequests: PullRequestRecord[];
   issues: IssueRecord[];
+  /** "owner/name#123" title references that are pull requests outside this dataset, so not tickets. */
+  referencedPrs?: string[];
+  /** The config settings that decide what is collected, to notice when they change. */
+  collectedWith?: string;
 }
 
 /** Settings the analyzer needs. A subset of the config, safe to publish. */
@@ -203,5 +207,9 @@ export interface SiteData {
   options: AnalysisOptions;
   pullRequests: PullRequestRecord[];
   issues: IssueRecord[];
+  /** See Dataset.referencedPrs. */
+  referencedPrs?: string[];
+  /** Web address of the GitHub server, for repository links. */
+  webUrl: string;
   summaries: Summary[];
 }

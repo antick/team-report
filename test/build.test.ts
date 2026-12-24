@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
-import { DEFAULT_PR_TYPES } from '../src/analyze/rules.ts';
+import { DEFAULT_PR_TYPES, prType } from '../src/analyze/rules.ts';
 import { redactPrTitle, toSiteData, writeSite } from '../src/build/index.ts';
 import { resolveConfig } from '../src/config.ts';
 import type { Dataset } from '../src/types.ts';
@@ -38,9 +38,18 @@ const summaries = {
 };
 
 test('redactPrTitle keeps only the type prefix and ticket references', () => {
-  assert.equal(redactPrTitle('fix(billing): refund Acme Corp invoice #12', DEFAULT_PR_TYPES), 'fix: #12');
+  assert.equal(redactPrTitle('fix(billing): refund Acme Corp invoice #12', DEFAULT_PR_TYPES), '[fix] #12');
   assert.equal(redactPrTitle('Secret project acme/api#4', DEFAULT_PR_TYPES), 'acme/api#4');
   assert.equal(redactPrTitle('Secret project', DEFAULT_PR_TYPES), '');
+});
+
+test('redacted titles keep custom types with digits or spaces', () => {
+  const rules = [
+    { type: 'p0', prefixes: ['p0'] },
+    { type: 'New Feature', prefixes: ['new feature', 'feature'] },
+  ];
+  for (const title of ['[p0] outage', 'feature: search', '[New Feature] export'])
+    assert.equal(prType(redactPrTitle(title, rules), rules), prType(title, rules), title);
 });
 
 test('hideTitles removes titles and summaries but keeps every count the same', () => {

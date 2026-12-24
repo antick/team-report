@@ -29,6 +29,9 @@ test('prType reads conventional, bracketed and upper-case prefixes', () => {
   assert.equal(t('[REFACTOR] split module'), 'refactor');
   assert.equal(t('UPDATE - bump copy'), 'update');
   assert.equal(t('Hotfix: payment rounding'), 'fix');
+  assert.equal(t('FIX- crash'), 'fix');
+  assert.equal(t('Test-driven retries'), 'untagged');
+  assert.equal(t('Build-time flags'), 'untagged');
   assert.equal(t('Add a thing'), 'untagged');
   assert.equal(t('wip: something'), 'untagged');
   assert.equal(t(''), 'untagged');

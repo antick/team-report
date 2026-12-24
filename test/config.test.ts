@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { ConfigError, resolveConfig } from '../src/config.ts';
+import { ConfigError, loadConfig, resolveConfig } from '../src/config.ts';
 
 test('resolveConfig fills defaults', () => {
   const c = resolveConfig({ repositories: ['acme/app'] });
@@ -55,6 +57,21 @@ test('resolveConfig rejects invalid input with a clear message', () => {
       (err: unknown) => err instanceof ConfigError && message.test(err.message),
     );
   }
+});
+
+test('webUrl follows the API server', () => {
+  const web = (apiUrl?: string) => resolveConfig({ repositories: ['a/b'], github: { apiUrl } }).github.webUrl;
+  assert.equal(web(), 'https://github.com');
+  assert.equal(web('https://github.example.com/api/graphql'), 'https://github.example.com');
+  assert.equal(web('https://api.octo.ghe.com/graphql'), 'https://octo.ghe.com');
+  assert.throws(() => web('github.example.com'), /apiUrl/);
+});
+
+test('the TypeScript example loads without team-report installed next to it', async () => {
+  const { copyFile, mkdtemp } = await import('node:fs/promises');
+  const dir = await mkdtemp(join(tmpdir(), 'tr-config-'));
+  await copyFile(new URL('../examples/team-report.config.ts', import.meta.url), join(dir, 'team-report.config.ts'));
+  assert.equal((await loadConfig(dir)).org, 'your-org');
 });
 
 test('the example config is valid', async () => {

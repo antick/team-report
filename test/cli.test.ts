@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
 import { SITE_ASSETS } from '../src/build/index.ts';
 import { main } from '../src/cli.ts';
+import { collectionKey } from '../src/collect/index.ts';
+import { loadConfig } from '../src/config.ts';
 import { demoConfig, demoDataset } from '../src/demo.ts';
 import { openCommand } from '../src/open.ts';
 
@@ -122,10 +124,81 @@ test('no command shows the demo without a config, and your report with one', asy
   }
 
   await mkdir(join(dir, '.team-report'));
-  await writeFile(join(dir, '.team-report', 'dataset.json'), JSON.stringify(demoDataset(Date.now(), demoConfig())));
+  await writeFile(
+    join(dir, '.team-report', 'dataset.json'),
+    JSON.stringify({ ...demoDataset(Date.now(), demoConfig()), collectedWith: collectionKey(await loadConfig(dir)) }),
+  );
   assert.equal(await run(), 0);
   assert.equal(await title(), 'Mine');
   await assert.rejects(main(['--config', 'missing.json'], dir), /Config file not found/);
+});
+
+/** A GitHub API with one merged PR per repository, and an AI provider that rejects the key. */
+async function fakeServer(): Promise<{ url: string; close: () => void }> {
+  const at = new Date(Date.now() - 60_000).toISOString();
+  const pageInfo = { hasNextPage: false, endCursor: null };
+  const pull = {
+    number: 1,
+    title: 'feat: x',
+    url: 'u',
+    createdAt: at,
+    mergedAt: at,
+    updatedAt: at,
+    baseRefName: 'dev',
+    headRefName: 'x',
+    additions: 1,
+    deletions: 0,
+    changedFiles: 1,
+    author: { login: 'ada', __typename: 'User' },
+    commits: { totalCount: 1 },
+    reviewThreads: { totalCount: 0 },
+    closingIssuesReferences: { nodes: [] },
+    reviews: { pageInfo, nodes: [] },
+  };
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    if (req.url !== '/graphql') return void res.writeHead(401).end('invalid key');
+    const prs = body.includes('pullRequests(');
+    const repository = { [prs ? 'pullRequests' : 'issues']: { pageInfo, nodes: prs ? [pull] : [] } };
+    res.end(JSON.stringify({ data: { repository } }));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() };
+}
+
+test('a rejected AI key still builds the report, and a changed config collects again', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tr-cli-'));
+  const assets = await mkdtemp(join(tmpdir(), 'tr-assets-'));
+  for (const f of SITE_ASSETS) await writeFile(join(assets, f), f);
+  const server = await fakeServer();
+  const configure = (repositories: string[]) =>
+    writeFile(
+      join(dir, 'team-report.config.json'),
+      JSON.stringify({
+        repositories,
+        github: { apiUrl: `${server.url}/graphql`, tokenEnv: 'TR_TEST_TOKEN' },
+        summary: { provider: 'anthropic', baseUrl: server.url, apiKeyEnv: 'TR_TEST_AI_KEY' },
+      }),
+    );
+  const run = (...argv: string[]) => main(argv, dir, undefined, assets);
+  const repositories = async () => JSON.parse(await readFile(join(dir, 'site', 'data.json'), 'utf8')).repositories;
+  process.env.TR_TEST_TOKEN = 't';
+  process.env.TR_TEST_AI_KEY = 'bad';
+  try {
+    await configure(['acme/app']);
+    assert.equal(await run('--no-serve'), 0);
+    assert.deepEqual(await repositories(), ['acme/app']);
+    await assert.rejects(run('summarize'), /401/, 'the explicit command still fails');
+
+    await configure(['acme/app', 'acme/api']);
+    assert.equal(await run('--no-serve'), 0);
+    assert.deepEqual(await repositories(), ['acme/app', 'acme/api']);
+  } finally {
+    delete process.env.TR_TEST_TOKEN;
+    delete process.env.TR_TEST_AI_KEY;
+    server.close();
+  }
 });
 
 test('demo data is deterministic and exercises every rule', () => {

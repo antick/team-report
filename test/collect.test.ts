@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { analyze } from '../src/analyze/report.ts';
 import type { FetchLike, GraphQLClient } from '../src/collect/graphql.ts';
 import {
   collect,
   collectIssues,
   collectMergedPrs,
   createClient,
+  findReferencedPrs,
   GitHubError,
   toIssue,
   windowStart,
 } from '../src/collect/index.ts';
 import type { RawIssue, RawPullRequest } from '../src/collect/queries.ts';
 import { resolveConfig } from '../src/config.ts';
+import { issue, options, pr } from './helpers.ts';
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -348,4 +351,50 @@ test('windowStart counts calendar months back in the configured zone', () => {
   const now = Date.parse('2026-03-31T20:00:00Z');
   assert.equal(new Date(windowStart(now, 'UTC', 1)).toISOString(), '2026-02-28T00:00:00.000Z');
   assert.equal(new Date(windowStart(now, 'Asia/Kolkata', 12)).toISOString(), '2025-03-31T18:30:00.000Z');
+});
+
+test('client retries when the connection drops while reading the response', async () => {
+  const broken = new Response(new ReadableStream({ start: (c) => c.error(new Error('socket hang up')) }));
+  const { fetch } = scriptedFetch([broken, jsonResponse({ data: { ok: 1 } })]);
+  assert.deepEqual(await createClient({ token: 't', fetch, sleep }).query('{ ok }'), { ok: 1 });
+});
+
+test('client fails fast when the server does not answer with JSON', async () => {
+  const { fetch } = scriptedFetch([new Response('<html>')]);
+  await assert.rejects(createClient({ token: 't', fetch, sleep }).query('{ ok }'), /did not return JSON/);
+});
+
+test('client returns partial data only when asked', async () => {
+  const partial = () =>
+    scriptedFetch([jsonResponse({ data: { a: 1, b: null }, errors: [{ type: 'NOT_FOUND', message: 'no b' }] })]).fetch;
+  const query = (opts?: { partial: boolean }) =>
+    createClient({ token: 't', fetch: partial(), sleep }).query('{ a b }', {}, opts);
+  assert.deepEqual(await query({ partial: true }), { a: 1, b: null });
+  await assert.rejects(query(), /no b/);
+});
+
+test('title references to PRs outside the data are looked up and are not tickets', async () => {
+  const stacked = pr({ number: 10, title: 'feat: part 2 (#9) for #7, #8 and acme/api#4', closingIssues: [] });
+  const queries: string[] = [];
+  const client: GraphQLClient = {
+    query: async <T>(query: string) => {
+      queries.push(query);
+      return {
+        r0: { ref: { __typename: 'PullRequest' } },
+        r1: { ref: { __typename: 'Issue' } },
+        r2: null,
+      } as T;
+    },
+  };
+  const referencedPrs = await findReferencedPrs(client, [stacked], [issue({ number: 8 })]);
+  assert.deepEqual(referencedPrs, ['acme/app#9']);
+  assert.match(
+    queries[0] ?? '',
+    /r1: repository\(owner: "acme", name: "app"\) \{ ref: issueOrPullRequest\(number: 7\)/,
+  );
+  assert.match(queries[0] ?? '', /r2: repository\(owner: "acme", name: "api"\)/);
+  assert.equal(queries[0]?.includes('number: 8'), false, 'known issues are not looked up');
+
+  const range = { from: '2026-03-01', to: '2026-03-31' };
+  assert.equal(analyze({ pullRequests: [stacked], issues: [], referencedPrs }, range, options()).totals.tickets, 3);
 });

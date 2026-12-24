@@ -34,7 +34,8 @@ export class GitHubError extends Error {
 }
 
 export interface GraphQLClient {
-  query<T>(query: string, variables?: Record<string, unknown>): Promise<T>;
+  /** With `partial`, returns the data GitHub could resolve even when some fields failed. */
+  query<T>(query: string, variables?: Record<string, unknown>, opts?: { partial?: boolean }): Promise<T>;
 }
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -75,7 +76,11 @@ export function createClient(opts: ClientOptions): GraphQLClient {
   }
 
   return {
-    async query<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+    async query<T>(
+      query: string,
+      variables: Record<string, unknown> = {},
+      { partial = false }: { partial?: boolean } = {},
+    ): Promise<T> {
       let lastError: GitHubError | null = null;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         const wait = pauseUntil - now();
@@ -84,7 +89,9 @@ export function createClient(opts: ClientOptions): GraphQLClient {
           await sleep(wait);
         }
 
+        // Reading the body can fail like the request itself, so both are retried.
         let res: Response;
+        let text: string;
         try {
           res = await doFetch(apiUrl, {
             method: 'POST',
@@ -97,6 +104,7 @@ export function createClient(opts: ClientOptions): GraphQLClient {
             body: JSON.stringify({ query, variables }),
             signal: AbortSignal.timeout(60_000),
           });
+          text = await res.text();
         } catch (err) {
           lastError = new GitHubError(`Network error: ${(err as Error).message}`, null, true);
           await sleep(backoff(attempt));
@@ -109,7 +117,6 @@ export function createClient(opts: ClientOptions): GraphQLClient {
           throw new GitHubError('GitHub rejected the token (401). Check that it is set and has not expired.', 401);
         }
         if (res.status === 403 || res.status === 429) {
-          const text = await res.text();
           if (
             res.status === 403 &&
             !/rate limit|abuse/i.test(text) &&
@@ -130,10 +137,15 @@ export function createClient(opts: ClientOptions): GraphQLClient {
           continue;
         }
         if (!res.ok) {
-          throw new GitHubError(`GitHub returned ${res.status}: ${(await res.text()).slice(0, 300)}`, res.status);
+          throw new GitHubError(`GitHub returned ${res.status}: ${text.slice(0, 300)}`, res.status);
         }
 
-        const body = (await res.json()) as GraphQLResponse<T>;
+        let body: GraphQLResponse<T>;
+        try {
+          body = JSON.parse(text) as GraphQLResponse<T>;
+        } catch {
+          throw new GitHubError(`${apiUrl} did not return JSON. Check "github.apiUrl".`, res.status);
+        }
         if (body.errors?.length) {
           if (body.errors.some((e) => e.type === 'RATE_LIMITED')) {
             const ms = rateLimitWait(res);
@@ -142,6 +154,7 @@ export function createClient(opts: ClientOptions): GraphQLClient {
             await sleep(ms);
             continue;
           }
+          if (partial && body.data) return body.data;
           const messages = body.errors.map((e) => e.message).join('; ');
           throw new GitHubError(`GitHub GraphQL error: ${messages}`, 200);
         }

@@ -5,7 +5,7 @@ const ACTOR = 'login __typename';
 export const OWNER_REPOS = /* GraphQL */ `
 query OwnerRepos($login: String!, $first: Int!, $after: String) {
   repositoryOwner(login: $login) {
-    repositories(first: $first, after: $after, orderBy: { field: NAME, direction: ASC }) {
+    repositories(first: $first, after: $after, ownerAffiliations: [OWNER], orderBy: { field: NAME, direction: ASC }) {
       pageInfo { hasNextPage endCursor }
       nodes { nameWithOwner isArchived isFork }
     }
@@ -71,6 +71,16 @@ query Issues($owner: String!, $name: String!, $first: Int!, $after: String, $sin
     }
   }
 }`;
+
+/** Asks whether each "owner/name#123" key is an issue or a pull request. Keys must match TITLE_REF. */
+export function referenceKinds(keys: string[]): string {
+  const fields = keys.map((key, i) => {
+    const [, owner, name, number] = /^(.+)\/(.+)#(\d+)$/.exec(key) as unknown as [string, string, string, string];
+    return `r${i}: repository(owner: "${owner}", name: "${name}") { ref: issueOrPullRequest(number: ${number}) { __typename } }`;
+  });
+  return `query ReferenceKinds {\n  ${fields.join('\n  ')}\n}`;
+}
+export type ReferenceKindsResponse = Record<string, { ref: { __typename: string } | null } | null>;
 
 export interface PageInfo {
   hasNextPage: boolean;

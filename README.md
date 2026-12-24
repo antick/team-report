@@ -71,7 +71,7 @@ All keys are listed in [Configuration](#configuration).
 npx team-report
 ```
 
-The first run fetches the last 12 months (`windowMonths`), builds the dashboard and opens it in your browser at <http://localhost:4173>. Press Ctrl+C to stop the server. Later runs reuse the fetched data, so they open right away.
+The first run fetches the last 12 months (`windowMonths`), builds the dashboard and opens it in your browser at <http://localhost:4173>. Press Ctrl+C to stop the server. Later runs reuse the fetched data, so they open right away. If you change the repositories or `windowMonths` in the config, the data is fetched again.
 
 Pick a period at the top of the page. The URL keeps the range.
 
@@ -142,7 +142,7 @@ Every command accepts `--config <path>`. Commands exit with code 1 and a one-lin
 
 ## Configuration
 
-team-report looks for `team-report.config.json`, `.mjs`, `.js` or `.ts` in the current folder. A `.ts` config can use `defineConfig` for type checking (see [`examples/team-report.config.ts`](examples/team-report.config.ts)).
+team-report looks for `team-report.config.json`, `.mjs`, `.js` or `.ts` in the current folder. See [`examples/team-report.config.ts`](examples/team-report.config.ts) for a `.ts` config. If you install team-report in the same project, wrap the config in `defineConfig` for type checking.
 
 ```json
 {
@@ -166,7 +166,7 @@ A complete example is in [`examples/team-report.config.json`](examples/team-repo
 | ----------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `title`           | `"Team report"`                                                         | Page heading and browser title.                                                                                                                                            |
 | `repositories`    | `[]`                                                                    | Repositories as `"owner/name"`. You need this list, `org`, or both.                                                                                                        |
-| `org`             | –                                                                       | A GitHub organization or user. All of its repositories are included.                                                                                                       |
+| `org`             | –                                                                       | A GitHub organization or user. All repositories it owns are included.                                                                                                      |
 | `exclude`         | `[]`                                                                    | Repositories to skip, as `"owner/name"`.                                                                                                                                   |
 | `includeArchived` | `false`                                                                 | Include archived repositories when using `org`.                                                                                                                            |
 | `includeForks`    | `false`                                                                 | Include forks when using `org`.                                                                                                                                            |
@@ -229,7 +229,7 @@ When `summary` is set and its API key is available, `collect` (or `summarize`) a
 | `instructions`     | –                                       | Extra guidance added to the prompt.                                                             |
 
 - **Cached by input.** Each summary is stored with a hash of its input. A period is sent again only when its PRs or issues change, so finished weeks cost nothing on later runs.
-- **Failures don't break the build.** If a call fails, the previous summary is kept and the run continues. A rejected API key stops summarising, but the data and dashboard are still written.
+- **Failures don't break the build.** If a call fails, the previous summary is kept and the run continues. A rejected API key stops summarising, but `collect` still succeeds and the dashboard is still built.
 - **Clearly labelled.** On the dashboard, a summary appears above the charts when the selected range is a calendar week or month, labelled as AI-written. Other ranges, including custom ones, show the grouped list of closed work only.
 - **Never with hidden titles.** With `hideTitles` on, summaries are not generated or published.
 

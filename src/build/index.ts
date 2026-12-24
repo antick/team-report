@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prType, UNTAGGED } from '../analyze/rules.ts';
+import { prType, TITLE_REF, UNTAGGED } from '../analyze/rules.ts';
 import type { ResolvedConfig } from '../config.ts';
 import type { Dataset, PrTypeRule, PullRequestRecord, SiteData, SummaryStore } from '../types.ts';
 import { DATASET_SCHEMA_VERSION } from '../types.ts';
@@ -14,16 +14,15 @@ export function defaultAssetsDir(): string {
   return fileURLToPath(new URL('../site/', import.meta.url));
 }
 
-const TITLE_REF = /(?<![\w/&])(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#\d+\b/g;
-
 /**
  * Replace a PR title with only what the counting rules need: its type prefix
- * and any `#123` references. Nothing else of the title is published.
+ * and any `#123` references. Nothing else of the title is published. The type is
+ * bracketed because that form also reads back types with digits or spaces.
  */
 export function redactPrTitle(title: string, rules: PrTypeRule[]): string {
   const type = prType(title, rules);
   const refs = title.match(TITLE_REF) ?? [];
-  return [type === UNTAGGED ? '' : `${type}:`, ...refs].join(' ').trim();
+  return [type === UNTAGGED ? '' : `[${type}]`, ...refs].join(' ').trim();
 }
 
 function redactPr(pr: PullRequestRecord, rules: PrTypeRule[]): PullRequestRecord {
@@ -48,6 +47,8 @@ export function toSiteData(dataset: Dataset, summaries: SummaryStore | null, con
     options: config.analysis,
     pullRequests: hide ? dataset.pullRequests.map((pr) => redactPr(pr, config.analysis.prTypes)) : dataset.pullRequests,
     issues: hide ? dataset.issues.map((i) => ({ ...i, title: '' })) : dataset.issues,
+    referencedPrs: dataset.referencedPrs ?? [],
+    webUrl: config.github.webUrl,
     // Summaries quote titles, so they are never published when titles are hidden.
     summaries: hide ? [] : (summaries?.summaries ?? []),
   };

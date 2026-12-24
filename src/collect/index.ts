@@ -1,3 +1,4 @@
+import { ticketKey, titleRefs } from '../analyze/rules.ts';
 import type { ResolvedConfig } from '../config.ts';
 import { localDate, startOfLocalDay, subtractMonths } from '../time.ts';
 import type { Actor, Dataset, IssueRecord, PullRequestRecord, Review, ReviewState } from '../types.ts';
@@ -16,6 +17,8 @@ import {
   type RawIssue,
   type RawPullRequest,
   type RawReview,
+  type ReferenceKindsResponse,
+  referenceKinds,
 } from './queries.ts';
 
 export type { GraphQLClient } from './graphql.ts';
@@ -230,6 +233,46 @@ export async function collectIssues(
   return out;
 }
 
+const MAX_GRAPHQL_INT = 2 ** 31 - 1;
+
+/**
+ * Title references that point at pull requests outside the dataset, such as an
+ * open stacked parent or an old PR being reverted. They must not count as tickets.
+ */
+export async function findReferencedPrs(
+  client: GraphQLClient,
+  pullRequests: PullRequestRecord[],
+  issues: IssueRecord[],
+): Promise<string[]> {
+  const known = new Set([...pullRequests, ...issues].map((i) => ticketKey(i.repo, i.number)));
+  for (const pr of pullRequests) for (const i of pr.closingIssues) known.add(ticketKey(i.repo, i.number));
+  const unknown = [...new Set(pullRequests.flatMap(titleRefs))].filter(
+    (key) => !known.has(key) && Number(key.slice(key.lastIndexOf('#') + 1)) <= MAX_GRAPHQL_INT,
+  );
+  const found: string[] = [];
+  for (let i = 0; i < unknown.length; i += 50) {
+    const batch = unknown.slice(i, i + 50);
+    // Partial: references to missing or invisible items are reported as errors, and stay tickets.
+    const data = await client.query<ReferenceKindsResponse>(referenceKinds(batch), {}, { partial: true });
+    found.push(...batch.filter((_, n) => data[`r${n}`]?.ref?.__typename === 'PullRequest'));
+  }
+  return found;
+}
+
+/** The settings that decide what is collected. Data collected with another key is out of date. */
+export function collectionKey(config: ResolvedConfig): string {
+  const list = (repos: string[]): string[] => repos.map((r) => r.toLowerCase()).sort();
+  return JSON.stringify([
+    config.github.apiUrl,
+    config.org?.toLowerCase() ?? null,
+    list(config.repositories),
+    list(config.exclude),
+    config.includeArchived,
+    config.includeForks,
+    config.windowMonths,
+  ]);
+}
+
 /** Fetch everything the dashboard needs for the rolling window. */
 export async function collect(config: ResolvedConfig, opts: CollectOptions): Promise<Dataset> {
   const log = opts.log ?? (() => {});
@@ -269,5 +312,7 @@ export async function collect(config: ResolvedConfig, opts: CollectOptions): Pro
     repositories,
     pullRequests,
     issues,
+    referencedPrs: await findReferencedPrs(opts.client, pullRequests, issues),
+    collectedWith: collectionKey(config),
   };
 }

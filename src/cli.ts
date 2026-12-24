@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { analyze } from './analyze/report.ts';
 import { toSiteData, writeFileAtomic, writeSite } from './build/index.ts';
-import { collect, createClient } from './collect/index.ts';
+import { collect, collectionKey, createClient } from './collect/index.ts';
 import { CONFIG_FILES, ConfigError, findConfig, loadConfig, type ResolvedConfig } from './config.ts';
 import { demoConfig, demoDataset, demoSummaries } from './demo.ts';
 import { openBrowser } from './open.ts';
@@ -118,6 +118,10 @@ async function runSummaries(
   log(
     `Summaries: ${result.generated} written, ${result.reused} unchanged, ${result.skipped} periods without activity${result.failed ? `, ${result.failed} failed` : ''}.`,
   );
+  if (result.fatalError) {
+    if (required) throw result.fatalError;
+    log('Summaries stopped early. The data and the dashboard are not affected.');
+  }
 }
 
 function parseRange(values: { from?: string; to?: string; range?: string }, config: ResolvedConfig): DateRange {
@@ -204,11 +208,13 @@ export async function main(
         log('No config found here, so this is a demo with made-up data. Run "team-report init" to set up your own.');
         return run('demo', ...(values.out ? [] : ['--out', await mkdtemp(join(tmpdir(), 'team-report-demo-'))]));
       }
-      const { dataset } = paths(await loadConfig(cwd, values.config), cwd);
-      if (existsSync(dataset)) {
-        const { generatedAt } = await readDataset(dataset);
-        log(`Using data collected ${generatedAt.slice(0, 10)}. Run "team-report collect" to refresh it.`);
+      const config = await loadConfig(cwd, values.config);
+      const { dataset } = paths(config, cwd);
+      const collected = existsSync(dataset) ? await readDataset(dataset) : null;
+      if (collected?.collectedWith === collectionKey(config)) {
+        log(`Using data collected ${collected.generatedAt.slice(0, 10)}. Run "team-report collect" to refresh it.`);
       } else {
+        if (collected) log('The repositories or time window in the config changed, so the data is fetched again.');
         await run('collect');
       }
       await run('build');
@@ -249,7 +255,12 @@ export async function main(
       const config = await loadConfig(cwd, values.config);
       const p = paths(config, cwd);
       const out = values.out ? resolve(cwd, values.out) : p.out;
-      const site = toSiteData(await readDataset(p.dataset), await readSummaries(p.summaries), config);
+      const dataset = await readDataset(p.dataset);
+      if (dataset.collectedWith !== collectionKey(config))
+        log(
+          'Warning: the data was collected with other repositories or another time window. Run "team-report collect".',
+        );
+      const site = toSiteData(dataset, await readSummaries(p.summaries), config);
       await writeSite(site, out, assetsDir);
       log(`Built the dashboard in ${out}${config.hideTitles ? ' (titles hidden)' : ''}.`);
       return 0;

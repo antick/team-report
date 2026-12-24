@@ -51,7 +51,8 @@ export interface ResolvedConfig {
   hideTitles: boolean;
   dataDir: string;
   outDir: string;
-  github: { apiUrl: string; tokenEnv: string };
+  /** `webUrl` is the server's web address, worked out from `apiUrl`. */
+  github: { apiUrl: string; webUrl: string; tokenEnv: string };
   summary: {
     provider: SummaryProvider;
     model: string;
@@ -140,6 +141,13 @@ function normalizePrTypes(v: TeamReportConfig['prTypes']): PrTypeRule[] {
   });
 }
 
+/** "https://api.github.com/graphql" → "https://github.com"; Enterprise Server keeps its own host. */
+function webUrlOf(apiUrl: string): string {
+  if (!URL.canParse(apiUrl)) fail(`"github.apiUrl" "${apiUrl}" is not a valid URL`);
+  const { protocol, host } = new URL(apiUrl);
+  return `${protocol}//${host.replace(/^api\./, '')}`;
+}
+
 /** Validate a raw config object and fill in defaults. */
 export function resolveConfig(raw: unknown, configPath: string | null = null): ResolvedConfig {
   if (!isObject(raw)) fail('The config must be a JSON object');
@@ -192,6 +200,7 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
     };
   }
 
+  const apiUrl = (c.github?.apiUrl ?? 'https://api.github.com/graphql').replace(/\/+$/, '');
   const windowMonths = positiveInt(c.windowMonths, 'windowMonths', 12, 120);
   if (windowMonths === 0) fail('"windowMonths" must be at least 1');
 
@@ -208,7 +217,8 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
     dataDir: c.dataDir ?? '.team-report',
     outDir: c.outDir ?? 'site',
     github: {
-      apiUrl: (c.github?.apiUrl ?? 'https://api.github.com/graphql').replace(/\/+$/, ''),
+      apiUrl,
+      webUrl: webUrlOf(apiUrl),
       tokenEnv: c.github?.tokenEnv ?? 'GITHUB_TOKEN',
     },
     summary,
