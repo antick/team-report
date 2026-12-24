@@ -74,6 +74,7 @@ function withArrowKeys(svg: SVGElement): SVGElement {
   makeTabStop(0);
   svg.addEventListener('focusin', (e) => makeTabStop(marks.indexOf(e.target as SVGElement)));
   svg.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // Browser shortcuts, such as Alt+Left to go back.
     const current = marks.indexOf(e.target as SVGElement);
     const step = ARROWS[e.key];
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? marks.length - 1 : step ? current + step : current;
