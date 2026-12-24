@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { analyze } from './analyze/report.ts';
+import { withCurrentNames } from './analyze/rules.ts';
 import { toSiteData, writeFileAtomic, writeSite } from './build/index.ts';
 import { collect, collectionKey, createClient } from './collect/index.ts';
 import { CONFIG_FILES, ConfigError, findConfig, loadConfig, type ResolvedConfig } from './config.ts';
@@ -294,7 +295,7 @@ export async function main(
       const config = await loadConfig(cwd, values.config);
       const dataset = await readDataset(paths(config, cwd).dataset);
       warnIfOutdated(dataset, config);
-      const report = analyze(dataset, parseRange(values, config), config.analysis);
+      const report = analyze(dataset, parseRange(values, config), withCurrentNames(config.analysis, dataset.renamed));
       print(`${JSON.stringify(report, null, 2)}\n`);
       return 0;
     }

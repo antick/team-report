@@ -6,6 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { analyze, groupBy } from '../analyze/report.ts';
+import { withCurrentNames } from '../analyze/rules.ts';
 import type { ResolvedConfig } from '../config.ts';
 import { calendarMonths, calendarWeeks, daysBetween, formatDate, formatRange, localDate } from '../time.ts';
 import type { Dataset, DateRange, PeriodReport, Summary, SummaryStore } from '../types.ts';
@@ -139,9 +140,10 @@ export async function summarize(
     failed = 0;
   let fatalError: Error | null = null;
 
+  const options = withCurrentNames(config.analysis, dataset.renamed);
   for (const period of summaryPeriods(dataset, config)) {
     const key = `${period.kind}:${period.range.from}`;
-    const report = analyze(dataset, period.range, config.analysis);
+    const report = analyze(dataset, period.range, options);
     const prompt = buildPrompt(report, period.kind);
     if (!prompt) {
       skipped += 1;

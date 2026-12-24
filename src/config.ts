@@ -92,6 +92,75 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+type Kind = 'string' | 'boolean' | 'other';
+
+// Typed by the config itself, so a new setting cannot be forgotten here. "other" is checked where it is read.
+const CONFIG_KEYS: Record<keyof TeamReportConfig, Kind> = {
+  $schema: 'string',
+  title: 'string',
+  org: 'string',
+  repositories: 'other',
+  exclude: 'other',
+  includeArchived: 'boolean',
+  includeForks: 'boolean',
+  members: 'other',
+  bots: 'other',
+  timezone: 'string',
+  releaseBranches: 'other',
+  prTypes: 'other',
+  weekStartsOn: 'other',
+  windowMonths: 'other',
+  hideTitles: 'boolean',
+  dataDir: 'string',
+  outDir: 'string',
+  github: 'other',
+  summary: 'other',
+};
+const GITHUB_KEYS: Record<keyof NonNullable<TeamReportConfig['github']>, Kind> = {
+  apiUrl: 'string',
+  tokenEnv: 'string',
+};
+const SUMMARY_KEYS: Record<keyof NonNullable<TeamReportConfig['summary']>, Kind> = {
+  provider: 'string',
+  model: 'string',
+  apiKeyEnv: 'string',
+  baseUrl: 'string',
+  weeks: 'other',
+  months: 'other',
+  instructions: 'string',
+};
+
+/** Number of single-character edits between two words. */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        (row[j] ?? 0) + 1,
+        (next[j - 1] ?? 0) + 1,
+        (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return row[b.length] ?? 0;
+}
+
+/** Reject misspelled settings and wrong types: a silently ignored "hideTitles" would publish titles. */
+function checkKeys(value: Record<string, unknown>, keys: Record<string, Kind>, prefix = ''): void {
+  for (const [key, v] of Object.entries(value)) {
+    if (!Object.hasOwn(keys, key)) {
+      const distance = (k: string): number => editDistance(k.toLowerCase(), key.toLowerCase());
+      const [closest = ''] = Object.keys(keys).sort((a, b) => distance(a) - distance(b));
+      const hint = distance(closest) <= 3 ? ` Did you mean "${prefix}${closest}"?` : '';
+      fail(`Unknown setting "${prefix}${key}".${hint}`);
+    }
+    if (v === undefined) continue;
+    if (keys[key] === 'string' && typeof v !== 'string') fail(`"${prefix}${key}" must be a string`);
+    if (keys[key] === 'boolean' && typeof v !== 'boolean') fail(`"${prefix}${key}" must be true or false`);
+  }
+}
+
 function stringArray(v: unknown, field: string): string[] {
   if (v === undefined) return [];
   if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || x.trim() === '')) {
@@ -151,10 +220,17 @@ function webUrlOf(apiUrl: string): string {
 /** Validate a raw config object and fill in defaults. */
 export function resolveConfig(raw: unknown, configPath: string | null = null): ResolvedConfig {
   if (!isObject(raw)) fail('The config must be a JSON object');
+  checkKeys(raw, CONFIG_KEYS);
   const c = raw as TeamReportConfig;
+  if (c.github !== undefined) {
+    if (!isObject(c.github)) fail('"github" must be an object');
+    checkKeys(c.github, GITHUB_KEYS, 'github.');
+  }
 
   const repositories = stringArray(c.repositories, 'repositories');
-  for (const r of repositories) if (!REPO_RE.test(r)) fail(`"${r}" in "repositories" must look like "owner/name"`);
+  const exclude = stringArray(c.exclude, 'exclude');
+  for (const [field, list] of Object.entries({ repositories, exclude }))
+    for (const r of list) if (!REPO_RE.test(r)) fail(`"${r}" in "${field}" must look like "owner/name"`);
   const org =
     c.org === undefined
       ? null
@@ -186,6 +262,7 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
   let summary: ResolvedConfig['summary'] = null;
   if (c.summary) {
     if (!isObject(c.summary)) fail('"summary" must be an object');
+    checkKeys(c.summary, SUMMARY_KEYS, 'summary.');
     const provider = c.summary.provider;
     if (provider !== 'anthropic' && provider !== 'openai') fail('"summary.provider" must be "anthropic" or "openai"');
     const d = PROVIDER_DEFAULTS[provider];
@@ -211,7 +288,7 @@ export function resolveConfig(raw: unknown, configPath: string | null = null): R
     title: c.title ?? 'Team report',
     org,
     repositories,
-    exclude: stringArray(c.exclude, 'exclude').map((r) => r.toLowerCase()),
+    exclude: exclude.map((r) => r.toLowerCase()),
     includeArchived: c.includeArchived ?? false,
     includeForks: c.includeForks ?? false,
     windowMonths,

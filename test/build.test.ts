@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
-import { DEFAULT_PR_TYPES, prType } from '../src/analyze/rules.ts';
+import { DEFAULT_PR_TYPES, issueType, prType } from '../src/analyze/rules.ts';
 import { redactPrTitle, toSiteData, writeSite } from '../src/build/index.ts';
 import { resolveConfig } from '../src/config.ts';
 import type { Dataset } from '../src/types.ts';
@@ -23,7 +23,7 @@ const dataset: Dataset = {
       closingIssues: [{ repo: 'acme/app', number: 13, url: 'u', title: 'Secret customer' }],
     }),
   ],
-  issues: [issue({ title: 'Secret customer escalation' })],
+  issues: [issue({ title: 'Secret customer escalation', labels: ['customer: secret', 'Fix'] })],
 };
 const summaries = {
   schemaVersion: 1 as const,
@@ -59,7 +59,8 @@ test('hideTitles removes titles and summaries but keeps every count the same', (
   const hidden = toSiteData(dataset, summaries, resolveConfig({ repositories: ['acme/app'], hideTitles: true }));
   const json = JSON.stringify(hidden);
   assert.equal(json.includes('Acme'), false);
-  assert.equal(/secret/i.test(json), false, 'no titles or branch names');
+  assert.equal(/secret/i.test(json), false, 'no titles, branch names or labels');
+  assert.equal(issueType(hidden.issues[0] ?? issue(), null, DEFAULT_PR_TYPES), 'fix', 'labels that set the type stay');
   assert.equal(hidden.summaries.length, 0);
   assert.equal(visible.summaries.length, 1);
   const range = { from: '2026-03-01', to: '2026-03-31' };

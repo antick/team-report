@@ -2,9 +2,17 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isPromotion, prType, TITLE_REF, UNTAGGED } from '../analyze/rules.ts';
+import { isPromotion, labelType, prType, TITLE_REF, UNTAGGED, withCurrentNames } from '../analyze/rules.ts';
 import type { ResolvedConfig } from '../config.ts';
-import type { AnalysisOptions, Dataset, PrTypeRule, PullRequestRecord, SiteData, SummaryStore } from '../types.ts';
+import type {
+  AnalysisOptions,
+  Dataset,
+  IssueRecord,
+  PrTypeRule,
+  PullRequestRecord,
+  SiteData,
+  SummaryStore,
+} from '../types.ts';
 import { DATASET_SCHEMA_VERSION } from '../types.ts';
 
 export const SITE_ASSETS = ['index.html', 'app.js', 'styles.css'] as const;
@@ -36,9 +44,15 @@ function redactPr(pr: PullRequestRecord, options: AnalysisOptions): PullRequestR
   };
 }
 
+/** Labels can name customers or projects, so only those that decide an issue's type are kept. */
+function redactIssue(issue: IssueRecord, rules: PrTypeRule[]): IssueRecord {
+  return { ...issue, title: '', labels: issue.labels.filter((l) => labelType(l, rules) !== null) };
+}
+
 /** Combine the dataset, summaries and publishable settings into data.json. */
 export function toSiteData(dataset: Dataset, summaries: SummaryStore | null, config: ResolvedConfig): SiteData {
   const hide = config.hideTitles;
+  const options = withCurrentNames(config.analysis, dataset.renamed);
   return {
     schemaVersion: DATASET_SCHEMA_VERSION,
     title: config.title,
@@ -46,9 +60,9 @@ export function toSiteData(dataset: Dataset, summaries: SummaryStore | null, con
     window: dataset.window,
     repositories: dataset.repositories,
     hideTitles: hide,
-    options: config.analysis,
-    pullRequests: hide ? dataset.pullRequests.map((pr) => redactPr(pr, config.analysis)) : dataset.pullRequests,
-    issues: hide ? dataset.issues.map((i) => ({ ...i, title: '' })) : dataset.issues,
+    options,
+    pullRequests: hide ? dataset.pullRequests.map((pr) => redactPr(pr, options)) : dataset.pullRequests,
+    issues: hide ? dataset.issues.map((i) => redactIssue(i, options.prTypes)) : dataset.issues,
     referencedPrs: dataset.referencedPrs ?? [],
     webUrl: config.github.webUrl,
     // Summaries quote titles, so they are never published when titles are hidden.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyze } from '../src/analyze/report.ts';
+import { withCurrentNames } from '../src/analyze/rules.ts';
 import type { FetchLike, GraphQLClient } from '../src/collect/graphql.ts';
 import {
   collect,
@@ -308,6 +309,68 @@ test('toIssue tolerates missing timeline data and closers that are commits', () 
   assert.deepEqual(i.labels, []);
 });
 
+/** Answer a CurrentNames query, with old names mapped to new ones. */
+function namesFor(query: string, renames: Record<string, string> = {}): Record<string, { nameWithOwner: string }> {
+  return Object.fromEntries(
+    [...query.matchAll(/(r\d+): repository\(owner: "(.+?)", name: "(.+?)"\)/g)].map(([, alias, owner, name]) => [
+      alias,
+      { nameWithOwner: renames[`${owner}/${name}`] ?? `${owner}/${name}` },
+    ]),
+  );
+}
+
+test('renamed repositories are collected once, under their current name', async () => {
+  const at = '2026-03-10T10:00:00Z';
+  const pageInfo = { hasNextPage: false, endCursor: null };
+  const renames = { 'old/app': 'new/app', 'old/hidden': 'new/hidden' };
+  const client = fakeClient((query) => {
+    if (query.includes('CurrentNames')) return namesFor(query, renames);
+    if (query.includes('OwnerRepos')) {
+      const nodes = ['new/app', 'new/hidden'].map((nameWithOwner) => ({
+        nameWithOwner,
+        isArchived: false,
+        isFork: false,
+      }));
+      return { repositoryOwner: { repositories: { pageInfo, nodes } } };
+    }
+    if (!query.includes('MergedPullRequests')) return { repository: { issues: { pageInfo, nodes: [] } } };
+    const ticket = { number: 12, title: '', url: '', repository: { nameWithOwner: 'new/app' } };
+    const node = (number: number, baseRefName: string) => ({
+      number,
+      title: 'fix: login (#12)',
+      url: '',
+      createdAt: at,
+      mergedAt: at,
+      updatedAt: at,
+      baseRefName,
+      headRefName: 'x',
+      additions: 0,
+      deletions: 0,
+      changedFiles: 0,
+      author: { login: 'ada', __typename: 'User' },
+      commits: { totalCount: 1 },
+      reviewThreads: { totalCount: 0 },
+      closingIssuesReferences: { nodes: [ticket] },
+      reviews: { pageInfo, nodes: [] },
+    });
+    return { repository: { pullRequests: { pageInfo, nodes: [node(1, 'dev'), node(2, 'production')] } } };
+  });
+  const config = resolveConfig({
+    org: 'new',
+    repositories: ['old/app'],
+    exclude: ['old/hidden'],
+    releaseBranches: ['old/app:production'],
+  });
+  const ds = await collect(config, { client, now: Date.parse('2026-03-15T12:00:00Z') });
+  assert.deepEqual(ds.repositories, ['new/app']);
+  const { totals } = analyze(
+    ds,
+    { from: '2026-03-01', to: '2026-03-31' },
+    withCurrentNames(config.analysis, ds.renamed),
+  );
+  assert.deepEqual([totals.mergedPrs, totals.tickets, totals.promotions], [1, 1, 1]);
+});
+
 test('collect merges org repos with explicit ones, skipping archived, forks and excludes', async () => {
   const config = resolveConfig({
     org: 'acme',
@@ -318,6 +381,7 @@ test('collect merges org repos with explicit ones, skipping archived, forks and 
   });
   const asked: string[] = [];
   const client = fakeClient((query, vars) => {
+    if (query.includes('CurrentNames')) return namesFor(query);
     if (query.includes('OwnerRepos')) {
       return {
         repositoryOwner: {

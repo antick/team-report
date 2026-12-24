@@ -5,6 +5,8 @@ import type { Actor, Dataset, IssueRecord, PullRequestRecord, Review, ReviewStat
 import { DATASET_SCHEMA_VERSION } from '../types.ts';
 import { GitHubError, type GraphQLClient } from './graphql.ts';
 import {
+  type CurrentNamesResponse,
+  currentNames,
   ISSUES,
   type IssuesResponse,
   MERGED_PRS,
@@ -233,6 +235,25 @@ export async function collectIssues(
   return out;
 }
 
+/**
+ * Look up current repository names, keyed by the lower-cased name asked for.
+ * GitHub answers under an old name but links issues and PRs under the new one,
+ * so mixing the two would count the same ticket twice. Unknown names are left out.
+ */
+export async function findCurrentNames(client: GraphQLClient, repos: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const wanted = [...new Set(repos.map((r) => r.toLowerCase()))];
+  for (let i = 0; i < wanted.length; i += 50) {
+    const batch = wanted.slice(i, i + 50);
+    const data = await client.query<CurrentNamesResponse>(currentNames(batch), {}, { partial: true });
+    for (const [n, repo] of batch.entries()) {
+      const current = data[`r${n}`]?.nameWithOwner;
+      if (current) names.set(repo, current);
+    }
+  }
+  return names;
+}
+
 const MAX_GRAPHQL_INT = 2 ** 31 - 1;
 
 /**
@@ -281,11 +302,30 @@ export async function collect(config: ResolvedConfig, opts: CollectOptions): Pro
   const since = windowStart(now, config.analysis.timezone, config.windowMonths);
   const until = now;
 
+  const releaseRepos = config.analysis.releaseBranches.filter((b) => b.includes(':')).map((b) => b.split(':')[0] ?? '');
+  const names = await findCurrentNames(opts.client, [
+    ...config.repositories,
+    ...config.exclude,
+    ...releaseRepos.filter((r) => /^[\w.-]+\/[\w.-]+$/.test(r)),
+  ]);
+  const renamed: Record<string, string> = {};
+  for (const [old, current] of names) {
+    if (old === current.toLowerCase()) continue;
+    renamed[old] = current;
+    log(`"${old}" is now "${current}" on GitHub. Its new name is used; consider updating the config.`);
+  }
+  const excluded = new Set(config.exclude.flatMap((r) => [r, names.get(r)?.toLowerCase() ?? r]));
+  const configured = config.repositories.map((r) => {
+    const current = names.get(r.toLowerCase());
+    if (!current) throw new GitHubError(`Repository "${r}" was not found or is not visible to this token.`);
+    return current;
+  });
+
   const fromOrg = await listOwnerRepos(opts.client, config);
   const seen = new Set<string>();
-  const repositories = [...config.repositories, ...fromOrg].filter((r) => {
+  const repositories = [...configured, ...fromOrg].filter((r) => {
     const k = r.toLowerCase();
-    if (seen.has(k) || config.exclude.includes(k)) return false;
+    if (seen.has(k) || excluded.has(k)) return false;
     seen.add(k);
     return true;
   });
@@ -313,6 +353,7 @@ export async function collect(config: ResolvedConfig, opts: CollectOptions): Pro
     pullRequests,
     issues,
     referencedPrs: await findReferencedPrs(opts.client, pullRequests, issues),
+    renamed,
     collectedWith: collectionKey(config),
   };
 }

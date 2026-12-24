@@ -53,6 +53,16 @@ export function isPromotion(
   });
 }
 
+/** Point "old/name:branch" release branches at the repository's current name, which the data uses. */
+export function withCurrentNames(options: AnalysisOptions, renamed: Record<string, string> = {}): AnalysisOptions {
+  const releaseBranches = options.releaseBranches.map((entry) => {
+    const colon = entry.lastIndexOf(':');
+    const repo = entry.slice(0, Math.max(0, colon)).toLowerCase();
+    return Object.hasOwn(renamed, repo) ? `${renamed[repo]}${entry.slice(colon)}` : entry;
+  });
+  return { ...options, releaseBranches };
+}
+
 const BRACKET = /^\s*\[([^\]]+)\]/;
 // A hyphen separates only next to a space, so "Test-driven retries" has no prefix.
 const CONVENTIONAL = /^\s*([A-Za-z][A-Za-z-]*)(?:\([^)]*\))?!?(?:\s*[:|–—]|\s+-|-\s)/;
@@ -68,6 +78,12 @@ export function prType(title: string, rules: PrTypeRule[]): string {
   return rule ? rule.type : UNTAGGED;
 }
 
+/** The PR type a label names, or null. */
+export function labelType(label: string, rules: PrTypeRule[]): string | null {
+  const l = label.toLowerCase();
+  return rules.find((r) => r.prefixes.includes(l) || r.type === l)?.type ?? null;
+}
+
 /** Issue type: the closing PR's type when known, else the first label that names a type. */
 export function issueType(issue: IssueRecord, closingPrTitle: string | null, rules: PrTypeRule[]): string {
   if (closingPrTitle !== null) {
@@ -75,9 +91,8 @@ export function issueType(issue: IssueRecord, closingPrTitle: string | null, rul
     if (t !== UNTAGGED) return t;
   }
   for (const label of issue.labels) {
-    const l = label.toLowerCase();
-    const rule = rules.find((r) => r.prefixes.includes(l) || r.type === l);
-    if (rule) return rule.type;
+    const type = labelType(label, rules);
+    if (type !== null) return type;
   }
   return UNTAGGED;
 }

@@ -160,6 +160,8 @@ team-report looks for `team-report.config.json`, `.mjs`, `.js` or `.ts` in the c
 }
 ```
 
+Unknown or misspelled settings stop with an error, so a typo can't silently turn off a setting such as `hideTitles`.
+
 A complete example is in [`examples/team-report.config.json`](examples/team-report.config.json).
 
 | Key               | Default                                                                 | Description                                                                                                                                                                |
@@ -272,7 +274,7 @@ Use the dashboard to see what the team shipped and to start conversations, not t
 
 - **Read-only.** team-report only sends GraphQL queries. It never writes to GitHub.
 - **Tokens stay in the environment.** Tokens and API keys are read from environment variables or the Actions secret store. They're never written to `dataset.json`, `data.json` or logs.
-- **`hideTitles: true`** removes PR and issue titles, branch names (except your configured release branches) and summaries from the published `data.json`, not just from the page. PR titles are reduced to their type prefix and `#123` references, so every count stays the same. The local `.team-report/dataset.json` still holds the full data, so don't publish, commit or cache that file. Anyone who can open a pull request can read a repository's Actions caches.
+- **`hideTitles: true`** removes PR and issue titles, branch names (except your configured release branches), issue labels (except those that match a PR type) and summaries from the published `data.json`, not just from the page. PR titles are reduced to their type prefix and `#123` references, so every count stays the same. The local `.team-report/dataset.json` still holds the full data, so don't publish, commit or cache that file. Anyone who can open a pull request can read a repository's Actions caches.
 - **Page rendering.** All data is inserted as text, never as HTML, so a malicious PR title can't inject scripts.
 - **Summaries send titles to your LLM provider.** Only enable them if that's acceptable for your repositories.
 

@@ -72,6 +72,16 @@ query Issues($owner: String!, $name: String!, $first: Int!, $after: String, $sin
   }
 }`;
 
+/** Asks for the current "owner/name" of each repository; GitHub follows renames. */
+export function currentNames(repos: string[]): string {
+  const fields = repos.map((repo, i) => {
+    const [owner, name] = repo.split('/');
+    return `r${i}: repository(owner: "${owner}", name: "${name}") { nameWithOwner }`;
+  });
+  return `query CurrentNames {\n  ${fields.join('\n  ')}\n}`;
+}
+export type CurrentNamesResponse = Record<string, { nameWithOwner: string } | null>;
+
 /** Asks whether each "owner/name#123" key is an issue or a pull request. Keys must match TITLE_REF. */
 export function referenceKinds(keys: string[]): string {
   const fields = keys.map((key, i) => {

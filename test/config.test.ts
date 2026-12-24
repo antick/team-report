@@ -60,6 +60,27 @@ test('resolveConfig rejects invalid input with a clear message', () => {
   }
 });
 
+test('misspelled settings and wrong types are rejected', () => {
+  const bad: Array<[object, RegExp]> = [
+    [{ hideTitle: true }, /Unknown setting "hideTitle"\. Did you mean "hideTitles"\?/],
+    [{ windowMonth: 3 }, /Did you mean "windowMonths"/],
+    [{ constructor: 1 }, /Unknown setting "constructor"\.$/],
+    [{ github: { tokenenv: 'X' } }, /Did you mean "github\.tokenEnv"/],
+    [{ summary: { provider: 'anthropic', modle: 'x' } }, /Did you mean "summary\.model"/],
+    [{ hideTitles: 'false' }, /"hideTitles" must be true or false/],
+    [{ dataDir: 5 }, /"dataDir" must be a string/],
+    [{ summary: { provider: 'anthropic', baseUrl: 5 } }, /"summary\.baseUrl" must be a string/],
+    [{ github: 'x' }, /"github" must be an object/],
+    [{ exclude: ['old-prototype'] }, /"exclude" must look like/],
+  ];
+  for (const [extra, message] of bad)
+    assert.throws(
+      () => resolveConfig({ repositories: ['a/b'], ...extra }),
+      (err: unknown) => err instanceof ConfigError && message.test(err.message),
+      JSON.stringify(extra),
+    );
+});
+
 test('webUrl follows the API server', () => {
   const web = (apiUrl?: string) => resolveConfig({ repositories: ['a/b'], github: { apiUrl } }).github.webUrl;
   assert.equal(web(), 'https://github.com');

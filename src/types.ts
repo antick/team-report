@@ -78,6 +78,8 @@ export interface Dataset {
   issues: IssueRecord[];
   /** "owner/name#123" title references that are pull requests outside this dataset, so not tickets. */
   referencedPrs?: string[];
+  /** Current names of repositories the config lists under an old name, keyed by the lower-cased old name. */
+  renamed?: Record<string, string>;
   /** The config settings that decide what is collected, to notice when they change. */
   collectedWith?: string;
 }

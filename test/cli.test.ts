@@ -159,6 +159,11 @@ async function fakeServer(): Promise<{ url: string; close: () => void }> {
     let body = '';
     for await (const chunk of req) body += chunk;
     if (req.url !== '/graphql') return void res.writeHead(401).end('invalid key');
+    if (body.includes('CurrentNames')) {
+      const names = [...body.matchAll(/(r\d+): repository\(owner: \\"(.+?)\\", name: \\"(.+?)\\"/g)];
+      const data = Object.fromEntries(names.map(([, r, owner, name]) => [r, { nameWithOwner: `${owner}/${name}` }]));
+      return void res.end(JSON.stringify({ data }));
+    }
     const prs = body.includes('pullRequests(');
     const repository = { [prs ? 'pullRequests' : 'issues']: { pageInfo, nodes: prs ? [pull] : [] } };
     res.end(JSON.stringify({ data: { repository } }));
