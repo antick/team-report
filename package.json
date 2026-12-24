@@ -1,6 +1,6 @@
 {
   "name": "team-report",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Turn a GitHub team's pull requests and issues into a static, shareable activity dashboard with per-person stats and optional written summaries.",
   "keywords": [
     "github",

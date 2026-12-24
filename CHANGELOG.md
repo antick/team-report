@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-24
+
+### Security
+
+- The local preview server answers only requests for `localhost` and `127.0.0.1`, so another website can't read your report through it.
+- The report page has a content security policy, so a crafted PR title can't run code.
+- `github.apiUrl` must use HTTPS, except on your own machine, so the token is never sent unencrypted.
+- Releases are published from GitHub Actions with npm provenance.
+
 ## [0.1.1] - 2026-12-24
 
 ### Changed
@@ -25,6 +34,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `serve` and `demo` open the dashboard in the browser. Pass `--no-open` to turn this off.
 - `build`, `serve`, `report`, `init` and `demo` commands, an example config and a GitHub Pages workflow.
 
-[Unreleased]: https://github.com/antick/team-report/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/antick/team-report/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/antick/team-report/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/antick/team-report/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/antick/team-report/releases/tag/v0.1.0

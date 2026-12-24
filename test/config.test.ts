@@ -89,6 +89,8 @@ test('webUrl follows the API server', () => {
   assert.equal(web('https://github.example.com/api/graphql'), 'https://github.example.com');
   assert.equal(web('https://api.octo.ghe.com/graphql'), 'https://octo.ghe.com');
   assert.throws(() => web('github.example.com'), /apiUrl/);
+  assert.throws(() => web('http://github.example.com/api/graphql'), /must use https/);
+  assert.equal(web('http://127.0.0.1:4000/graphql'), 'http://127.0.0.1:4000');
 });
 
 test('the TypeScript example loads without team-report installed next to it', async () => {

@@ -46,14 +46,14 @@ jobs:
           restore-keys: team-report-
 
       - name: Collect GitHub activity
-        run: npx --yes team-report@0.1.1 collect
+        run: npx --yes team-report@0.1.2 collect
         env:
           GITHUB_TOKEN: ${{ secrets.TEAM_REPORT_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
       - name: Build the dashboard
-        run: npx --yes team-report@0.1.1 build --out site
+        run: npx --yes team-report@0.1.2 build --out site
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

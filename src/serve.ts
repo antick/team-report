@@ -13,10 +13,17 @@ const TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
 /** A small static file server for previewing the built site locally. */
-export function serve(dir: string, port: number, host = '127.0.0.1'): Promise<Server> {
+export function serve(dir: string, port: number): Promise<Server> {
   const root = resolve(dir);
   const server = createServer(async (req, res) => {
+    // Another website can point its own name at this machine (DNS rebinding) and read the report.
+    if (!LOCAL_HOST.test(req.headers.host ?? '')) {
+      res.writeHead(403).end('Forbidden');
+      return;
+    }
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       let rel = decodeURIComponent(url.pathname);
@@ -42,6 +49,6 @@ export function serve(dir: string, port: number, host = '127.0.0.1'): Promise<Se
   });
   return new Promise((resolvePromise, reject) => {
     server.once('error', reject);
-    server.listen(port, host, () => resolvePromise(server));
+    server.listen(port, '127.0.0.1', () => resolvePromise(server));
   });
 }
