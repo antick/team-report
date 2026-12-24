@@ -9,7 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='8' width='3' height='7' rx='1' fill='%23257de0'/%3E%3Crect x='6.5' y='4' width='3' height='11' rx='1' fill='%23257de0'/%3E%3Crect x='12' y='1' width='3' height='14' rx='1' fill='%23257de0'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <script>
-    try { var t = localStorage.getItem('team-report-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+    try { const t = localStorage.getItem('team-report-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
   </script>
 </head>
 <body>
@@ -33,6 +33,7 @@
       </label>
     </div>
     <nav class="wrap picker" aria-label="Period">
+      <!-- biome-ignore lint/a11y/useSemanticElements: a labelled button group, not form fields -->
       <div id="presets" class="segmented" role="group" aria-label="Preset periods"></div>
       <form id="custom" class="custom-range">
         <label>From <input id="from" type="date" required></label>

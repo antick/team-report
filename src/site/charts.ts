@@ -51,17 +51,31 @@ export function weekLabel(w: WeekBucket): string {
 }
 
 function svgRoot(width: number, height: number, label: string): SVGElement {
-  return s('svg', { width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': label, class: 'chart-svg' });
+  return s('svg', {
+    width,
+    height,
+    viewBox: `0 0 ${width} ${height}`,
+    role: 'img',
+    'aria-label': label,
+    class: 'chart-svg',
+  });
 }
 
 function texturePattern(id: string, color: string): SVGElement {
-  return s('pattern', { id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
+  return s(
+    'pattern',
+    { id, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
     s('rect', { width: 6, height: 6, fill: color }),
-    s('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: 'var(--surface-1)', 'stroke-width': 2.5 }));
+    s('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: 'var(--surface-1)', 'stroke-width': 2.5 }),
+  );
 }
 
 /** Horizontal bars, one per row, with names on the left and values on the right. */
-export function horizontalBars(rows: Array<{ label: string; value: number; tip: string }>, width: number, label: string): SVGElement {
+export function horizontalBars(
+  rows: Array<{ label: string; value: number; tip: string }>,
+  width: number,
+  label: string,
+): SVGElement {
   const rowH = 28;
   const labelW = Math.min(170, Math.max(80, width * 0.32));
   const valueW = 44;
@@ -72,12 +86,25 @@ export function horizontalBars(rows: Array<{ label: string; value: number; tip: 
   rows.forEach((row, i) => {
     const y = i * rowH + 4;
     const w = (row.value / max) * plotW;
-    svg.append(s('text', { x: labelW - 8, y: y + rowH / 2, 'text-anchor': 'end', 'dominant-baseline': 'middle', class: 'chart-label' }, truncate(row.label, labelW - 12)));
+    svg.append(
+      s(
+        'text',
+        { x: labelW - 8, y: y + rowH / 2, 'text-anchor': 'end', 'dominant-baseline': 'middle', class: 'chart-label' },
+        truncate(row.label, labelW - 12),
+      ),
+    );
     const g = s('g', { tabindex: 0, 'data-tip': row.tip, 'aria-label': row.tip, role: 'img', class: 'mark' });
     g.append(s('rect', { x: labelW, y: y + 2, width: plotW + valueW, height: rowH - 4, fill: 'transparent' }));
-    if (w > 0) g.append(s('path', { d: barPath(labelW, y + 5, Math.max(w, 2), rowH - 10, 'right'), fill: 'var(--series-1)' }));
+    if (w > 0)
+      g.append(s('path', { d: barPath(labelW, y + 5, Math.max(w, 2), rowH - 10, 'right'), fill: 'var(--series-1)' }));
     svg.append(g);
-    svg.append(s('text', { x: labelW + w + 6, y: y + rowH / 2, 'dominant-baseline': 'middle', class: 'chart-value' }, fmt(row.value)));
+    svg.append(
+      s(
+        'text',
+        { x: labelW + w + 6, y: y + rowH / 2, 'dominant-baseline': 'middle', class: 'chart-value' },
+        fmt(row.value),
+      ),
+    );
   });
   return svg;
 }
@@ -113,8 +140,22 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
   svg.append(defs);
 
   for (let v = 0; v <= top; v += step) {
-    svg.append(s('line', { x1: pad.left, x2: pad.left + plotW, y1: y(v), y2: y(v), class: v === 0 ? 'chart-baseline' : 'chart-grid' }));
-    svg.append(s('text', { x: pad.left - 6, y: y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle', class: 'chart-axis' }, fmt(v)));
+    svg.append(
+      s('line', {
+        x1: pad.left,
+        x2: pad.left + plotW,
+        y1: y(v),
+        y2: y(v),
+        class: v === 0 ? 'chart-baseline' : 'chart-grid',
+      }),
+    );
+    svg.append(
+      s(
+        'text',
+        { x: pad.left - 6, y: y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle', class: 'chart-axis' },
+        fmt(v),
+      ),
+    );
   }
 
   const labelEvery = Math.max(1, Math.ceil((n * 46) / plotW));
@@ -136,15 +177,29 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
         const segH = Math.max(1, y0 - y1 - gap);
         const isTop = idx === visible.length - 1;
         const tip = `${se.label}, ${weekName}: ${fmt(v)} ${o.unit}`;
-        svg.append(s('path', {
-          d: isTop ? barPath(cx - colW / 2, y1, colW, segH, 'up') : `M${cx - colW / 2},${y1}h${colW}v${segH}h${-colW}z`,
-          fill: se.pattern ? `url(#${se.pattern})` : se.color,
-          tabindex: 0, 'data-tip': tip, 'aria-label': tip, role: 'img', class: 'mark',
-        }));
+        svg.append(
+          s('path', {
+            d: isTop
+              ? barPath(cx - colW / 2, y1, colW, segH, 'up')
+              : `M${cx - colW / 2},${y1}h${colW}v${segH}h${-colW}z`,
+            fill: se.pattern ? `url(#${se.pattern})` : se.color,
+            tabindex: 0,
+            'data-tip': tip,
+            'aria-label': tip,
+            role: 'img',
+            class: 'mark',
+          }),
+        );
         base += v;
       });
       if (totals[wi]) {
-        svg.append(s('text', { x: cx, y: y(totals[wi] ?? 0) - 6, 'text-anchor': 'middle', class: 'chart-value' }, fmt(totals[wi] ?? 0)));
+        svg.append(
+          s(
+            'text',
+            { x: cx, y: y(totals[wi] ?? 0) - 6, 'text-anchor': 'middle', class: 'chart-value' },
+            fmt(totals[wi] ?? 0),
+          ),
+        );
       }
     } else {
       const k = o.series.length;
@@ -155,7 +210,13 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
         const tip = `${se.label}, ${weekName}: ${fmt(v)}`;
         const g = s('g', { tabindex: 0, 'data-tip': tip, 'aria-label': tip, role: 'img', class: 'mark' });
         g.append(s('rect', { x, y: pad.top, width: bw, height: plotH, fill: 'transparent' }));
-        if (v > 0) g.append(s('path', { d: barPath(x, y(v), bw, y(0) - y(v), 'up'), fill: se.pattern ? `url(#${se.pattern})` : se.color }));
+        if (v > 0)
+          g.append(
+            s('path', {
+              d: barPath(x, y(v), bw, y(0) - y(v), 'up'),
+              fill: se.pattern ? `url(#${se.pattern})` : se.color,
+            }),
+          );
         svg.append(g);
       });
     }
@@ -164,10 +225,22 @@ export function weeklyColumns(o: ColumnOptions): SVGElement {
 }
 
 export function legend(series: Series[]): HTMLElement {
-  return h('ul', { class: 'legend', 'aria-label': 'Legend' }, ...series.map((se) =>
-    h('li', null,
-      h('span', { class: `swatch${se.pattern ? ' swatch-texture' : ''}`, style: `--swatch:${se.color}`, 'aria-hidden': 'true' }),
-      se.label)));
+  return h(
+    'ul',
+    { class: 'legend', 'aria-label': 'Legend' },
+    ...series.map((se) =>
+      h(
+        'li',
+        null,
+        h('span', {
+          class: `swatch${se.pattern ? ' swatch-texture' : ''}`,
+          style: `--swatch:${se.color}`,
+          'aria-hidden': 'true',
+        }),
+        se.label,
+      ),
+    ),
+  );
 }
 
 /** Shared tooltip for every element with data-tip inside `root`. */
@@ -185,7 +258,9 @@ export function attachTooltip(root: HTMLElement): void {
     tip.style.left = `${left + window.scrollX}px`;
     tip.style.top = `${top + window.scrollY}px`;
   };
-  const hide = (): void => { tip.hidden = true; };
+  const hide = (): void => {
+    tip.hidden = true;
+  };
   root.addEventListener('pointermove', (e) => {
     const target = (e.target as Element).closest('[data-tip]');
     if (target) show(target, e.clientX, e.clientY);
@@ -199,5 +274,7 @@ export function attachTooltip(root: HTMLElement): void {
     show(target, r.left + r.width / 2, r.top);
   });
   root.addEventListener('focusout', hide);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hide();
+  });
 }

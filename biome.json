@@ -5,9 +5,6 @@
     "clientKind": "git",
     "useIgnoreFile": true
   },
-  "files": {
-    "includes": ["**", "!!**/dist", "!!**/site", "!!**/demo-site", "!!**/.team-report"]
-  },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
