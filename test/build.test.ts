@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -87,6 +88,18 @@ test('writeSite copies assets and writes data.json', async () => {
   await writeSite(toSiteData(dataset, null, resolveConfig({ repositories: ['acme/app'] })), out, assets);
   assert.deepEqual((await readdir(out)).sort(), ['.nojekyll', 'app.js', 'data.json', 'index.html', 'styles.css']);
   assert.equal(JSON.parse(await readFile(join(out, 'data.json'), 'utf8')).title, 'Team report');
+});
+
+test('the security policy allows the inline script and no other inline code', async () => {
+  const html = await readFile(new URL('../src/site/index.html', import.meta.url), 'utf8');
+  const policy = /Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
+  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1] ?? '');
+  assert.equal(inline.length, 1);
+  const hash = createHash('sha256')
+    .update(inline[0] ?? '')
+    .digest('base64');
+  assert.ok(policy.includes(`script-src 'self' 'sha256-${hash}';`), `update the hash to sha256-${hash}`);
+  assert.equal(policy.includes('unsafe'), false);
 });
 
 test('writeSite explains missing assets', async () => {

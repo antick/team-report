@@ -12,6 +12,8 @@ function apply(el: Element, attrs: Attrs | null | undefined, children: Child[]):
     for (const [k, v] of Object.entries(attrs)) {
       if (v === null || v === undefined || v === false) continue;
       if (typeof v === 'function') el.addEventListener(k.replace(/^on/, ''), v);
+      // The page's security policy blocks style attributes, but not this.
+      else if (k === 'style') (el as HTMLElement | SVGElement).style.cssText = String(v);
       else el.setAttribute(k, v === true ? '' : String(v));
     }
   }

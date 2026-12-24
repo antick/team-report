@@ -218,7 +218,9 @@ function normalizePrTypes(v: TeamReportConfig['prTypes']): PrTypeRule[] {
 /** "https://api.github.com/graphql" → "https://github.com"; Enterprise Server keeps its own host. */
 function webUrlOf(apiUrl: string): string {
   if (!URL.canParse(apiUrl)) fail(`"github.apiUrl" "${apiUrl}" is not a valid URL`);
-  const { protocol, host } = new URL(apiUrl);
+  const { protocol, host, hostname } = new URL(apiUrl);
+  if (protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname))
+    fail('"github.apiUrl" must use https, because the GitHub token is sent to it');
   return `${protocol}//${host.replace(/^api\./, '')}`;
 }
 

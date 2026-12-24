@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Security
 
 - The local preview server answers only requests for `localhost` and `127.0.0.1`, so another website can't read your report through it.
+- The report page has a content security policy, so a crafted PR title can't run code.
+- `github.apiUrl` must use HTTPS, except on your own machine, so the token is never sent unencrypted.
 - Releases are published from GitHub Actions with npm provenance.
 
 ## [0.1.1] - 2026-12-24
