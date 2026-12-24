@@ -115,7 +115,9 @@ async function runSummaries(
 ): Promise<void> {
   if (!config.summary) {
     if (required)
-      throw new UsageError('No "summary" provider in the config. See the README section "Written summaries".');
+      throw new UsageError(
+        'No "summary" provider in the config. See https://github.com/antick/team-report/blob/main/docs/configuration.md#ai-summaries',
+      );
     return;
   }
   if (config.hideTitles) {

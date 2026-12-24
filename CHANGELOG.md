@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Shorter README. The full settings and metric definitions are now in `docs/`.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
